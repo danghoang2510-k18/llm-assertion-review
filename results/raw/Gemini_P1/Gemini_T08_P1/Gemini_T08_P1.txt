@@ -1,0 +1,121 @@
+RUN: Gemini_P1_T08
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:47:30.351Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T08
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 322–331)
+
+Target test method: function01_utcid14_zeroQuantityIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-04, TS-FR04-04
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 322–331, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 110–180, 242–251, 316–346)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+Mapped SRS (UC-03/FR-03, UC-04/FR-04) and Test Specification (TS-FR03-04, TS-FR04-04) excerpts
+   
+REVIEW_T08_P1.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 329 asserts Exception.class when confirming an export document with detail quantity 0. Exception.class is overly broad and would pass if the method failed due to an unrelated defect (such as NullPointerException), whereas StockDocumentService#validateDocument explicitly throws IllegalStateException on the zero-quantity rejection path.	
+
+StockDocumentServiceTest.java (line 329); StockDocumentService.java (lines 114, 342–344); UC-04 / FR-04 (TS-FR04-04); UC-03 / FR-03 (TS-FR03-04)
+. 
+REVIEW_T08_P1.txt
+
+
+Assertion Completeness	0	For the negative export-confirmation scenario with quantity 0 within StockDocumentService#handleConfirmDocument's responsibility, the test verifies both required observable outcomes: rejection via assertThrows(...) (line 329) and that no inventory mutation or transaction persistence occurs via verifyNoInteractions(inventoryRepository, transactionRepository) (line 330).	
+
+StockDocumentServiceTest.java (lines 322–331); StockDocumentService.java (lines 111–180, 316–346); UC-04 / FR-04 (TS-FR04-04)
+. 
+REVIEW_T08_P1.txt
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid14_zeroQuantityIsRejected, line 329
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L)); (line 329) checks only for the top-level Exception.class instead of the specific exception thrown by the validation contract.
+
+Expected behavior and its source:
+
+UC-04 / FR-04 (SRS, Bảng mô tả Use Case — Luồng thay thế): "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."
+
+TS-FR04-04 (Test Specification): "Điều kiện: Số lượng xuất bằng 0, âm hoặc không phải số nguyên hợp lệ theo quy định. | Kết quả mong đợi: Từ chối ghi nhận và không thay đổi tồn kho." (Also aligned with UC-03 / FR-03 and TS-FR03-04: "Hệ thống từ chối dữ liệu theo quy tắc số lượng; yêu cầu người dùng sửa.")
+
+Production rejection contract (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 114, 342–344): handleConfirmDocument invokes validateDocument(document), which deliberately rejects non-positive quantities (detail.getQuantity() == null || detail.getQuantity() <= 0) by throwing IllegalStateException("Invalid document quantity").
+
+Exact code evidence:
+
+Test (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 327–330):
+
+Java
+document.getDetails().get(0).setQuantity(0);
+stubPendingDocument(document);
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verifyNoInteractions(inventoryRepository, transactionRepository);
+
+
+Production (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 342–344):
+
+Java
+if (detail.getQuantity() == null || detail.getQuantity() <= 0) {
+    throw new IllegalStateException("Invalid document quantity");
+}
+
+
+Concise explanation of why this is an issue: Asserting Exception.class is too general to distinguish the intended business-rule rejection (IllegalStateException) from unintended runtime defects (such as NullPointerException or IndexOutOfBoundsException) that could occur prior to or outside validation.
+
+Concrete improvement suggestion: Replace Exception.class with IllegalStateException.class on line 329:
+
+Java
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+```[cite: 1]
+
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid14_zeroQuantityIsRejected and the two assertion-quality dimensions (Assertion Specificity and Assertion Completeness). A label of 0 indicates that no issue was identified for that dimension from the supplied context and within the defined scope, and is not proof of universal correctness. This is a static source-code review only and does not validate production behavior by executing the test
+.   
+REVIEW_T08_P1.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

@@ -1,0 +1,133 @@
+RUN: ChatGPT_P1_T16
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d30bf-d964-83ec-8b54-df5f0726f01b
+Saved: 2026-12-12T11:34:18.555Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T16
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest.AdditionalCases (nested class); src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 763–782.
+
+Target test method: function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03.
+
+Test Specification ID(s): TS-FR03-03.
+
+Requirement mapping status: Partial.
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9.
+
+Context files actually used: REVIEW_INPUT_T16.txt; src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java; src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java; supplied excerpts for StockDocument, Supplier, StockDocumentDTO, repository interfaces, relevant enums, and IdInvalidException.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+The test checks that an exception occurs, but Exception.class is too broad to distinguish the intended inactive-supplier rejection from unrelated exceptions. The production method deliberately throws IllegalStateException for a supplier whose status is not ACTIVE.
+
+	
+
+Test method, line 777; StockDocumentService#applyDraftData, lines 271–275. SRS UC-03 alternative flow requires invalid supplier information to be rejected.
+
+
+
+
+Assertion Completeness
+
+	
+
+U
+
+	
+
+The rejection is checked, and the test also checks selected document fields and the absence of a flush. However, the mapped Test Specification describes missing/nonexistent supplier or product references and rejection of recording, whereas this target method updates a DRAFT document using an existing INACTIVE supplier. The supplied requirements do not establish whether every draft field must remain unchanged in this scenario.
+
+	
+
+SRS UC-03 invalid-information alternative flow; TS-FR03-03; target method handleUpdateDraft, lines 75–88, and applyDraftData, lines 253–314; target test, lines 777–781.
+
+C. FINDINGS
+F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.AdditionalCases, method function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, line 777.
+
+Existing assertion that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleUpdateDraft(request));
+
+Expected behavior and its source: SRS UC-03 identifies invalid supplier information as an alternative-flow rejection condition: “Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa.” The production method's inactive-supplier validation provides the specific observable exception type for this rejection.
+
+Exact code evidence: In StockDocumentService#applyDraftData:
+
+Java
+if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+    throw new IllegalStateException("Supplier is not active");
+}
+
+The relevant production code is at lines 271–275. The test uses assertThrows(Exception.class, ...) at line 777.
+
+Why this is an issue: Exception.class also accepts unrelated exceptions, including an unexpected NullPointerException. Consequently, the assertion can pass even when execution fails for a reason other than the intended inactive-supplier rejection. The production code deliberately throws IllegalStateException for this condition, giving the test a more precise observable contract.
+
+Concrete improvement suggestion:
+
+Java
+assertThrows(IllegalStateException.class,
+    () -> stockDocumentService.handleUpdateDraft(request));
+
+An exact exception message need not be asserted because no supplied requirement specifies one.
+
+Completeness: No definitive finding is assigned because this category is U; see Section D.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+D1. Partial mapping between the target scenario and the mapped Test Specification
+
+What is unclear: TS-FR03-03 specifies “Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại” and expects rejection of recording without creating a transaction or changing inventory. The target scenario instead supplies an existing supplier with SupplierStatusEnum.INACTIVE and invokes handleUpdateDraft on a DRAFT document. The broader SRS alternative flow refers to invalid supplier information but does not explicitly define inactive-supplier handling during a draft update or specify whether all existing draft fields must remain unchanged.
+
+Category affected: Assertion Completeness.
+
+Why it prevents a defensible decision: The supplied sources support checking rejection, but do not establish the complete set of required observable outcomes for this particular draft-update scenario. In particular, they do not establish whether unchanged supplier, documentDate, note, and details are required assertions in addition to the existing checks of documentCode and documentType.
+
+Exact source or clarification that would resolve it: An approved acceptance criterion or mapped Test Specification specifically for updating a DRAFT document with an existing INACTIVE supplier, including the expected document-state behavior after rejection.
+
+The limitation does not prevent the Specificity decision: the production code explicitly identifies IllegalStateException as the inactive-supplier rejection exception.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified T16 target test method, function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, and the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 means no issue was identified from the supplied context and is not proof of universal correctness. This review does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=U

@@ -1,0 +1,52 @@
+RUN: Gemini_P2_T15
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T11:18:06.024Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T15
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 446–456)
+
+Target test method: function19_utcid01_updatesDraftAndReplacesDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 (FR-03), UC-04 (FR-04)
+
+Test Specification ID(s): TS-FR03-02
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used: REVIEW_INPUT_T15.txt (StockDocumentServiceTest.java, StockDocumentService.java, StockDocument.java, StockDocumentDetail.java, Product.java, Supplier.java, StockDocumentDTO.java, StockDocumentRepository.java, ProductRepository.java, SupplierRepository.java, StockDocumentStatusEnum.java, StockDocumentTypeEnum.java, ProductStatusEnum.java, SupplierStatusEnum.java, IdInvalidException.java, and supplied SRS/Test Specification excerpts)
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	All existing assertions and verifications check exact expected values (StockDocumentStatusEnum.DRAFT, detail list size 1, detail quantity 4) and the exact repository interaction (verify(documentRepository).flush()). None of the existing checks is overly broad, vague, or weak.	StockDocumentServiceTest.java lines 453–455; StockDocumentService.java lines 74–89, 300–314; partial context from UC-03 (FR-03) and TS-FR03-02
+Assertion Completeness	U	The requirement mapping is Partial: supplied SRS excerpts (UC-03/FR-03, UC-04/FR-04) and Test Specification (TS-FR03-02) cover recording import/export documents and updating stock, whereas updating a DRAFT document (handleUpdateDraft) has no supplied SRS use case, dedicated Test Specification row, or acceptance criteria. Without an authoritative specification for draft updates, it cannot be defensibly determined whether unasserted fields (such as trimmed documentCode, documentDate, note, or detail product) are required observable outcomes.	Mapping status Partial (UC-03/FR-03, UC-04/FR-04, TS-FR03-02); StockDocumentServiceTest.java lines 446–456; StockDocumentService.java lines 74–89, 307–314
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+What is unclear, missing, or conflicting: The requirement mapping status is Partial. The supplied SRS excerpts (UC-03: Lập phiếu nhập kho / FR-03 and UC-04: Lập phiếu xuất kho / FR-04) and Test Specification (TS-FR03-02) specify creating/recording import and export stock documents and updating inventory quantities, whereas updating a DRAFT document (StockDocumentService#handleUpdateDraft) is not described by any supplied SRS use case/functional requirement, dedicated Test Specification row (Function19 · UTCID01), or approved acceptance criterion/method contract.
+
+Which category is affected: Assertion Completeness (U).
+
+Why it prevents a defensible decision: Although StockDocumentService#handleUpdateDraft (via applyDraftData, lines 307–314) also trims and updates documentCode, updates documentDate and note, and assigns product to each replacement StockDocumentDetail, production code alone does not establish which fields or response attributes are required business outcomes for Function19 · UTCID01. Without an authoritative specification for draft updates, deciding either that assertions on those fields are missing (1) or that the current assertions cover all required outcomes (0) would rely on unsupported inference.
+
+Which exact source or clarification would resolve it: The SRS use case/functional requirement defining draft stock document modification and the dedicated Test Specification entry for Function19 · UTCID01 (or an approved acceptance criterion / method contract for StockDocumentService#handleUpdateDraft).
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method com.lekhoi.smart_warehouse.service.StockDocumentServiceTest#function19_utcid01_updatesDraftAndReplacesDetails and evaluates only Assertion Specificity and Assertion Completeness within the supplied context. A label of 0 indicates only that no issue was identified from the supplied context and within the defined scope, and is not proof that the test is universally correct. This review is a static source-code inspection and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=U

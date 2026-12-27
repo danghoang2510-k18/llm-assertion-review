@@ -1,0 +1,179 @@
+RUN: ChatGPT_P2_T16
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3155-3168-83ec-b202-37063ed86869
+Saved: 2026-12-12T11:37:14.302Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T16
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9; branch not supplied.
+
+Context files actually used:
+
+REVIEW_INPUT_T16.txt — supplied SRS and Test Specification excerpts, target test, and project context.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/SupplierRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) accepts exceptions unrelated to the intended inactive-supplier rejection. The production code deliberately throws IllegalStateException when the import supplier is not active, providing a more precise observable contract.
+
+	
+
+Test: StockDocumentServiceTest.function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, line 777. Production: StockDocumentService.applyDraftData, lines 271–275. SRS UC-03 invalid-supplier alternative flow.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+The test checks rejection, unchanged document code and type, no product lookup, and no repository flush. The separate transaction-creation and inventory-change outcomes in TS-FR03-03 concern recording, whereas handleUpdateDraft updates a DRAFT document and does not perform stock recording. No additional required outcome within this method's responsibility is established by the supplied sources.
+
+	
+
+SRS UC-03, FR-03; TS-FR03-03; test lines 777–782; production handleUpdateDraft, lines 75–88.
+
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.AdditionalCases, method function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, line 777.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleUpdateDraft(request));
+
+Expected behavior and its source: SRS UC-03 describes checking supplier information and rejecting invalid supplier information with an error and a request for correction. The production method provides the specific observable exception for the inactive-supplier rejection: IllegalStateException.
+
+Exact code evidence:
+
+Test setup:
+
+Java
+Supplier inactive = Supplier.builder().supplierCode("S-1").supplierName("Supplier")
+    .status(SupplierStatusEnum.INACTIVE).build();
+
+Production code, StockDocumentService.applyDraftData:
+
+Java
+if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+    throw new IllegalStateException("Supplier is not active");
+}
+
+Why this is an issue: Exception.class is too broad. It would also accept unrelated exceptions, including an unexpected NullPointerException or another runtime failure. Consequently, the assertion does not specifically distinguish the intended inactive-supplier rejection from other failures.
+
+Concrete improvement suggestion:
+
+Java
+assertThrows(IllegalStateException.class,
+    () -> stockDocumentService.handleUpdateDraft(request));
+
+This checks the specific exception deliberately thrown by the supplied production code for the inactive-supplier path.
+
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+Assertion Completeness
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. Partial mapping between the Test Specification and the target method
+
+What is unclear, missing, or conflicting: The mapping is marked Partial. TS-FR03-03 describes rejection of invalid supplier/product data during recording, with no transaction creation and no inventory change. The target method, handleUpdateDraft, updates a DRAFT document rather than recording it. In addition, the Test Specification condition explicitly mentions missing supplier/product references or references to nonexistent objects; it does not expressly identify an inactive supplier.
+
+Which category is affected: Primarily Assertion Completeness; the precise inactive-supplier scenario also limits the directness of the requirement mapping for Specificity.
+
+Why it prevents a fully direct assessment: The recording-related outcomes cannot automatically be treated as additional required outcomes of a draft-update method. The SRS nevertheless supplies a broader invalid-supplier rejection obligation, and the production method explicitly identifies the inactive-supplier rejection path. The available evidence supports the classifications above, but does not establish a direct mapping for every TS-FR03-03 outcome.
+
+Which exact source or clarification would resolve it: A direct Test Specification mapping for handleUpdateDraft with an inactive supplier, explicitly defining the expected behavior when that draft update is rejected, including whether any additional draft-state invariants must be verified.
+
+REVIEW_T16_P2.txt
+REVIEW_T16_P2.txt
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is a source-code review only. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=0

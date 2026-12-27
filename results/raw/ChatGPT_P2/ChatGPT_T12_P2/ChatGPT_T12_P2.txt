@@ -1,0 +1,144 @@
+RUN: ChatGPT_P2_T12
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2cf7-8f54-83ec-b8fc-529bff3e8b89
+Saved: 2026-12-12T11:17:28.878Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T12
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid05_missingOrInactiveSupplierRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T12.txt
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/SupplierRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Relevant supplied excerpts for InventoryRepository and InventoryTransactionRepository.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+The missing-supplier assertion uses the specific IdInvalidException type. However, the inactive-supplier assertion uses Exception.class, which is too broad: unrelated exceptions, including an unexpected NullPointerException, could also satisfy it.
+
+	
+
+Test method lines 401–404; StockDocumentService#applyDraftData, lines 271–275, deliberately throws IllegalStateException when the supplier is not ACTIVE. SRS UC-03 and TS-FR03-03 require rejection for invalid supplier information.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+Both supplier cases have rejection assertions, and the test verifies that documentRepository.saveAndFlush(...) is not called. Inventory transaction creation and stock modification belong to the confirmation flow, not handleCreateDocument; their absence does not constitute a missing verification within this target method's responsibility.
+
+	
+
+SRS UC-03 alternative flow and TS-FR03-03; test method lines 401–405; StockDocumentService#handleCreateDocument, lines 55–72, and #handleConfirmDocument, lines 111–179.
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid05_missingOrInactiveSupplierRejected(), line 404.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 1)))));
+
+Expected behavior and its source: SRS UC-03 states that invalid supplier information must result in an error and a request for correction. TS-FR03-03 requires rejection for invalid supplier/reference conditions. The production method establishes the specific exception thrown for the inactive-supplier rejection path.
+
+Exact code evidence:
+
+Test, line 404:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 1)))));
+
+Production, StockDocumentService#applyDraftData, lines 274–275:
+
+Java
+if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+    throw new IllegalStateException("Supplier is not active");
+}
+
+Why this is an issue: Exception.class accepts a broad range of exceptions, not just the intended inactive-supplier rejection. An unrelated failure in the method could therefore make the assertion pass. The production rejection path deliberately throws IllegalStateException, which is sufficiently specific to distinguish that outcome.
+
+Concrete improvement suggestion: Replace Exception.class with IllegalStateException.class for the inactive-supplier assertion. The existing IdInvalidException.class assertion for the missing-supplier case can remain unchanged.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function18_utcid05_missingOrInactiveSupplierRejected(), and the two dimensions of Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct. This review evaluates the supplied source code and requirements only. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=0

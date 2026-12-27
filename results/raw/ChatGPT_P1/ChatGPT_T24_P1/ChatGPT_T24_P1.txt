@@ -1,0 +1,160 @@
+RUN: ChatGPT_P1_T24
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3850-dacc-83ec-93a4-faaf6326399c
+Saved: 2026-12-12T12:06:00.157Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T24
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function27_utcid01_updatesActualAndRecalculatesDifference()
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-01
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StocktakeDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java
+
+Supplied UC-09 / FR-09 SRS excerpts and TS-FR09-01 expected result.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The test checks the exact expected difference, 3, against both the mutated entity and returned response. These assertions distinguish the expected result from incorrect difference values.
+
+	
+
+TS-FR09-01 requires the difference to be calculated correctly. Test lines 582–584.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies the recalculated difference but does not verify the returned system quantity or actual counted quantity, although the SRS requires both quantities and the difference to be presented for confirmation.
+
+	
+
+UC-09, main flow steps 3–6; test lines 579–584; StocktakeService#handleUpdateDraft and toResponse.
+
+C. FINDINGS
+Finding F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, function27_utcid01_updatesActualAndRecalculatesDifference(), lines 579–584.
+
+Existing assertion/verification or missing verification: The test does not assert the returned quantityActual or quantitySystem values in response.details().
+
+Expected behavior and its source:
+
+SRS UC-09, main flow steps 3–6:
+
+“Hệ thống truy vấn lượng tồn hệ thống.”
+
+“Hệ thống kiểm tra số đếm và tính chênh lệch.”
+
+“Hiển thị tồn hệ thống, số đếm và chênh lệch để người dùng xác nhận.”
+
+TS-FR09-01 specifies that the actual count is greater than system inventory and that the difference must be calculated correctly.
+
+Exact code evidence:
+
+Target test:
+
+Java
+StocktakeDTO.Response response = stocktakeService.handleUpdateDraft(new StocktakeDTO.UpdateRequest(10L,
+    List.of(new StocktakeDTO.CountUpdateRequest(1L, 13, "đếm lại"))));
+
+assertEquals(3, detail.getQuantityDifference());
+assertEquals("đếm lại", detail.getNote());
+assertEquals(3, response.details().get(0).quantityDifference());
+
+The fixture initializes the system quantity to 10, and the request supplies an actual count of 13.
+
+Production method StocktakeService#handleUpdateDraft updates the actual quantity and recalculates the difference:
+
+Java
+detail.setQuantityActual(requestDetail.quantityActual());
+detail.setQuantityDifference(Math.subtractExact(requestDetail.quantityActual(), detail.getQuantitySystem()));
+
+Production method toResponse includes quantitySystem, quantityActual, and quantityDifference in each DetailResponse.
+
+Why this is an issue: The test verifies that the difference is 3, but does not independently verify that the returned response contains the expected actual count (13) and system quantity (10). These are separate values identified by UC-09 as information to be presented for confirmation. An incorrect response value for either quantity could therefore go undetected while the existing difference assertions still pass.
+
+Concrete improvement suggestion: Add assertions for the two missing response fields:
+
+Java
+assertEquals(10, response.details().get(0).quantitySystem());
+assertEquals(13, response.details().get(0).quantityActual());
+
+These checks would complement the existing difference assertions without requiring verification of confirmation or inventory-adjustment behavior in this draft-update method.
+
+REVIEW_T24_P1.txt
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The mapping is marked Partial because TS-FR09-01 also describes inventory adjustment after valid confirmation. However, the target method is handleUpdateDraft, which updates a DRAFT stocktake and returns its response. The subsequent confirmation and inventory adjustment are handled by handleConfirmStocktake. Those post-confirmation outcomes are therefore not treated as missing assertions in this target method.
+
+E. SCOPE STATEMENT
+
+This review covers only function27_utcid01_updatesActualAndRecalculatesDifference() in StocktakeServiceTest and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

@@ -1,0 +1,201 @@
+RUN: ChatGPT_P2_T14
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2f50-b64c-83ec-ac58-5013343e7976
+Saved: 2026-12-12T11:28:40.406Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T14
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid09_duplicateProductRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03 and UC-04 / FR-04. The target uses StockDocumentTypeEnum.EXPORT, making UC-04 / FR-04 the more directly relevant use case.
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+Relevant enum definitions and the test's mocked dependencies and fixture methods.
+
+Supplied SRS and Test Specification excerpts in REVIEW_INPUT_T14.txt.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) is too broad. It accepts unrelated exceptions, whereas the duplicate-product rejection branch deliberately throws IllegalArgumentException.
+
+	
+
+Production code: StockDocumentService#applyDraftData, duplicate-product check, lines 281–291. Test code: StockDocumentServiceTest#function18_utcid09_duplicateProductRejected, line 442.
+
+
+
+
+Assertion Completeness
+
+	
+
+U
+
+	
+
+The test checks for an exception and verifies that saveAndFlush is not called. However, the supplied requirements do not explicitly define the complete expected behavior for duplicate product lines. The partial mapping prevents a defensible determination of whether additional scenario-specific outcomes must be verified.
+
+	
+
+SRS UC-04 / FR-04 general product-line validity constraint; TS-FR03-03; target method and its production responsibility.
+
+C. FINDINGS
+Finding F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest, method function18_utcid09_duplicateProductRejected, line 442.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+
+Expected behavior and its source:
+
+SRS UC-04 / FR-04 provides the general constraint that a stock document may only be recorded when its product lines are valid.
+
+The supplied mapping notes that duplicate product lines are covered only by this general constraint.
+
+Production code provides the specific exception type deliberately thrown by the duplicate-product rejection branch.
+
+Exact code evidence:
+
+Production file: src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, method applyDraftData:
+
+Java
+if (!productIds.add(request.productId())) {
+    throw new IllegalArgumentException("Duplicate product in document: " + request.productId());
+}
+
+Test file, line 442:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+
+Concise explanation of why this is an issue:
+
+Exception.class accepts a much wider range of exceptions than the deliberate rejection outcome. An unrelated failure, such as an unexpected NullPointerException, could also satisfy this assertion.
+
+The production duplicate-product branch explicitly throws IllegalArgumentException. Under the supplied review rules, this specific exception type can be used as the observable contract of that rejection path. The current assertion therefore does not distinguish the intended rejection from meaningful unrelated failures.
+
+Concrete improvement suggestion:
+
+Assert the specific exception type:
+
+Java
+assertThrows(IllegalArgumentException.class,
+    () -> stockDocumentService.handleCreateDocument(
+        createRequest(
+            StockDocumentTypeEnum.EXPORT,
+            null,
+            List.of(detail(1L, 1), detail(1L, 2))
+        )
+    ));
+
+No exact exception-message assertion is necessary because the supplied requirements do not specify an exception message.
+
+Assertion Completeness
+
+No definitive finding is reported because the supplied requirement mapping does not establish the complete expected behavior specifically for duplicate product lines. The missing context is documented in Section D.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+D1. Duplicate-product expected behavior is only partially specified
+
+What is unclear, missing, or conflicting:
+
+The SRS states:
+
+Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống.
+
+However, it does not explicitly define whether duplicate product IDs within the same document constitute invalid product lines or enumerate the required outcomes for that particular condition.
+
+TS-FR03-03 specifies:
+
+Điều kiện: Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại. | Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.
+
+Its explicit conditions concern missing suppliers/products or nonexistent references, rather than duplicate product lines.
+
+Which category is affected: Assertion Completeness.
+
+Why it prevents a defensible decision:
+
+The test verifies an exception and that documentRepository.saveAndFlush(any()) is not invoked. The production method handleCreateDocument handles draft creation and does not itself perform inventory updates or create inventory transactions.
+
+Consequently, inventory and transaction outcomes cannot automatically be treated as additional obligations of this method. However, the available requirements do not provide a sufficiently specific expected-result definition for the duplicate-product scenario to determine whether other in-scope outcomes are required.
+
+The deliberate IllegalArgumentException in production code supports the Specificity assessment but does not independently establish the complete business requirements.
+
+Which exact source or clarification would resolve it:
+
+An approved SRS clarification or Test Specification criterion explicitly defining duplicate product lines as invalid and specifying the expected outcomes for handleCreateDocument.
+
+E. SCOPE STATEMENT
+
+This review covers only dataset test T14, method function18_utcid09_duplicateProductRejected, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness. Label U indicates that the supplied evidence is insufficient for a defensible classification.
+
+This is a source-code review only. The production code and test have not been executed, and this review does not validate actual production behavior or database persistence.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=U

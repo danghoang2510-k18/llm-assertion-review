@@ -1,0 +1,174 @@
+RUN: Gemini_P1_T03
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:31:09.728Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T03
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 207–218)
+
+Target test method: function01_utcid03_exportExactlyAllStockLeavesZero
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 (Lập phiếu xuất kho) / FR-04
+
+Test Specification ID(s): TS-FR04-02
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 207–218, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 110–180, 242–251, 316–369)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+   
+REVIEW_T03_P1.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 217 asserts assertTrue(stock.getQuantityOnHand() >= 0); instead of checking the exact expected remaining quantity 0 when exporting 10 units from an initial stock of 10. The broad >= 0 predicate would still pass if stock were not deducted (10) or deducted incorrectly to any positive value.	StockDocumentServiceTest.java lines 212–217; TS-FR04-02 ("tồn còn 0"); UC-04 / FR-04 Hậu điều kiện ("lượng tồn được giảm đúng theo số lượng xuất đã xác nhận").
+Assertion Completeness	1	Beyond the weak stock-balance check, the test omits verification of two separate required outcomes of confirming an export document: (1) recording the InventoryTransaction via transactionRepository.save(...) and (2) transitioning the StockDocument to StockDocumentStatusEnum.COMPLETED (and/or checking the returned StockDocumentDTO.Response).	StockDocumentServiceTest.java lines 216–217; StockDocumentService.java lines 159–179; UC-04 / FR-04 Hậu điều kiện & Luồng chính (bước 3–5); TS-FR04-02 ("giao dịch được chấp nhận").
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid03_exportExactlyAllStockLeavesZero, line 217
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertTrue(stock.getQuantityOnHand() >= 0); is too weak to verify that remaining inventory equals 0.
+
+Expected behavior and its source:
+
+TS-FR04-02: Điều kiện: Xuất số lượng bằng tồn khả dụng. | Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0. (Exporting a quantity equal to available stock accepts the transaction and leaves remaining stock at 0.)
+
+UC-04 / FR-04 (Hậu điều kiện): Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận. (The export document is saved and stock quantity is reduced by the exact confirmed export quantity.)
+
+Exact code evidence:
+
+Java
+ 212 |             document.getDetails().get(0).setQuantity(10);
+ 213 |             Inventory stock = inventory(p, 10);
+ ...
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+
+
+Concise explanation of why this is an issue: Starting from quantityOnHand = 10 and exporting 10 units, assertTrue(stock.getQuantityOnHand() >= 0) passes for any non-negative balance (including 10 if no deduction occurred, 1–9 if under-deducted, or > 10 if added instead of subtracted). It does not verify that the remaining in-memory stock is reduced to 0.
+
+Concrete improvement suggestion: Replace assertTrue(stock.getQuantityOnHand() >= 0); with assertEquals(0, stock.getQuantityOnHand());.
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid03_exportExactlyAllStockLeavesZero, lines 216–217
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome—recording the export inventory transaction—has no Mockito verification or assertion.
+
+Expected behavior and its source:
+
+UC-04 / FR-04 (Luồng chính, bước 3–5): Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công. (When the user confirms recording, the system saves the document/transaction, deducts stock, and notifies success.)
+
+TS-FR04-02 (Kết quả mong đợi): Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0.
+
+StockDocumentService#handleConfirmDocument (lines 159–169) fulfills this by instantiating an InventoryTransaction (InventoryTransactionTypeEnum.EXPORT, quantityBefore = 10, quantityAfter = 0, quantityChange = -10) and passing it to transactionRepository.save(transaction).
+
+Exact code evidence:
+
+Java
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+
+
+Concise explanation of why this is an issue: The test never verifies transactionRepository.save(...). In this unit test setup, handleConfirmDocument could skip creating the InventoryTransaction movement record or record an incorrect transaction type or quantity delta (quantityBefore, quantityAfter, quantityChange) and the test would still pass. (Verifying transactionRepository.save(...) checks the service's repository interaction rather than real database persistence.)
+
+Concrete improvement suggestion: Verify the transactionRepository.save(...) interaction and inspect the captured InventoryTransaction:
+
+Java
+ArgumentCaptor<InventoryTransaction> transactionCaptor = ArgumentCaptor.forClass(InventoryTransaction.class);
+verify(transactionRepository).save(transactionCaptor.capture());
+InventoryTransaction savedTransaction = transactionCaptor.getValue();
+assertEquals(InventoryTransactionTypeEnum.EXPORT, savedTransaction.getTransactionType());
+assertEquals(10, savedTransaction.getQuantityBefore());
+assertEquals(0, savedTransaction.getQuantityAfter());
+assertEquals(-10, savedTransaction.getQuantityChange());
+
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid03_exportExactlyAllStockLeavesZero, lines 216–217
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome—finalizing the confirmed export document's status (StockDocumentStatusEnum.COMPLETED) and returning the confirmation response—has no assertion.
+
+Expected behavior and its source:
+
+UC-04 / FR-04 (Hậu điều kiện): Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận. (The export document is saved and stock quantity is reduced by the exact confirmed export quantity.)
+
+UC-04 / FR-04 (Luồng chính, bước 3–5): Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.
+
+StockDocumentService#handleConfirmDocument (lines 176–179) sets document.setStatus(StockDocumentStatusEnum.COMPLETED), calls documentRepository.flush(), and returns toResponse(document).
+
+Exact code evidence:
+
+Java
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+
+
+Concise explanation of why this is an issue: Line 216 ignores the StockDocumentDTO.Response returned by handleConfirmDocument(1L), and no assertion checks document.getStatus(). As a result, the test does not confirm that the export document transitioned from StockDocumentStatusEnum.PENDING_CHECK to StockDocumentStatusEnum.COMPLETED.
+
+Concrete improvement suggestion: Capture the returned StockDocumentDTO.Response and assert the completed document status:
+
+Java
+StockDocumentDTO.Response response = stockDocumentService.handleConfirmDocument(1L);
+assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());
+assertEquals(StockDocumentStatusEnum.COMPLETED, response.status());
+```[cite: 1]
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method `StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid03_exportExactlyAllStockLeavesZero` and evaluates only Assertion Specificity and Assertion Completeness against the supplied context. A label of `0` indicates only that no issue was identified from the supplied context and within this defined scope, and is not proof that the test is universally correct. This review is a static source-code inspection and does not validate production behavior by executing the test.[cite: 1]
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

@@ -1,0 +1,142 @@
+RUN: ChatGPT_P1_T08
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1983-eb10-83ec-851b-1642acccfcde
+Saved: 2026-12-12T09:54:51.386Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T08
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid14_zeroQuantityIsRejected (lines 322–331)
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho / FR-04
+
+Test Specification ID(s): TS-FR04-04
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_T08_P1.txt (embedded REVIEW_INPUT_T08.txt, including SRS and Test Specification excerpts)
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) uses an overly broad exception type. The supplied production method deliberately throws IllegalStateException when a detail quantity is zero. The current assertion could also pass for unrelated exceptions, so it does not precisely establish the intended quantity-validation rejection.
+
+	
+
+Test: StockDocumentServiceTest#function01_utcid14_zeroQuantityIsRejected, line 329. Expected behavior: TS-FR04-04. Production: StockDocumentService#validateDocument, lines 342–344.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+The test checks both specified outcomes: the invalid export quantity causes rejection, and neither the inventory repository nor the transaction repository is interacted with. These checks cover the rejection and no-inventory-change expectations within the supplied service-level unit-test context.
+
+	
+
+SRS UC-04 / FR-04, invalid-data alternative flow; TS-FR04-04. Test: lines 329–330.
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest#function01_utcid14_zeroQuantityIsRejected, line 329.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Expected behavior and its source: TS-FR04-04 specifies that an export detail quantity of zero must be rejected: Từ chối ghi nhận và không thay đổi tồn kho. UC-04 / FR-04 also specifies rejection when document data is invalid.
+
+Exact code evidence: The production method calls validateDocument(document) before processing inventory. In StockDocumentService#validateDocument, the supplied production code checks:
+
+Java
+if (detail.getQuantity() == null || detail.getQuantity() <= 0) {
+    throw new IllegalStateException("Invalid document quantity");
+}
+
+(StockDocumentService.java, lines 342–344.)
+
+Concise explanation of why this is an issue: Exception.class accepts the intended IllegalStateException, but it also accepts unrelated exceptions such as NullPointerException. Consequently, the assertion could pass even if the method failed for a reason other than rejecting the zero quantity.
+
+Concrete improvement suggestion: Assert the specific exception type established by the supplied production rejection path:
+
+Java
+assertThrows(IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L));
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid14_zeroQuantityIsRejected, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=0

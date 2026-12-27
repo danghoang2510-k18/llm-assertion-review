@@ -1,0 +1,242 @@
+RUN: ChatGPT_P2_T06
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d181f-bd40-83ec-9ed5-b98461c2612a
+Saved: 2026-12-12T09:49:32.894Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T06
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid09_exportGreaterThanStockIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho / FR-04
+
+Test Specification ID(s): TS-FR04-03
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+Relevant enums and exception definitions supplied in the input package.
+
+The review uses the supplied SRS excerpts, TS-FR04-03, target test method, production method, and relevant test fixtures and dependencies. 
+REVIEW_T06_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) is too broad. It also passes for unrelated exceptions, including unexpected NullPointerException. The production code deliberately throws IllegalStateException when available stock is insufficient, providing a more precise observable rejection contract.
+
+	
+
+Test line 276; StockDocumentService#handleConfirmDocument, lines 145–146; UC-04 / FR-04 and TS-FR04-03. 
+REVIEW_T06_P2.txt
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not assert that inventory remains unchanged. verify(transactionRepository, never()).save(any()) checks the absence of a transaction repository save, but does not verify the inventory object's quantity. TS-FR04-03 explicitly requires tồn không đổi.
+
+	
+
+Test lines 275–277; TS-FR04-03; StockDocumentService#handleConfirmDocument, lines 145–157; Inventory.quantityOnHand. 
+REVIEW_T06_P2.txt
+REVIEW_T06_P2.txt
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest, method function01_utcid09_exportGreaterThanStockIsRejected(), line 276.
+
+Existing assertion that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Expected behavior and its source:
+
+UC-04 / FR-04 requires rejection when available stock is insufficient.
+
+TS-FR04-03 specifies the condition Xuất nhiều hơn tồn khả dụng and expected result Từ chối ghi nhận; tồn không đổi; có thông báo không đủ hàng.
+
+The production method provides a specific exception for the insufficient-stock rejection path.
+
+Exact code evidence:
+
+Test code:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Production code, StockDocumentService#handleConfirmDocument:
+
+Java
+if (change < 0 && before < quantity) {
+    throw new IllegalStateException("Insufficient stock for product: " + productId);
+}
+
+Why this is an issue:
+
+Exception.class accepts a much broader range of failures than the intended insufficient-stock rejection. For example, an unexpected NullPointerException could also satisfy this assertion. Consequently, the test does not reliably distinguish the expected rejection from unrelated execution failures.
+
+The production code deliberately throws IllegalStateException on the insufficient-stock path, so a more specific exception assertion is supported by the supplied implementation context. The assertion does not need to require an exact exception message unless the test explicitly verifies the notification content.
+
+Concrete improvement suggestion:
+
+Java
+assertThrows(
+    IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L)
+);
+
+The test could additionally inspect the exception message to check that it communicates insufficient stock, consistent with the notification outcome in TS-FR04-03.
+
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest, method function01_utcid09_exportGreaterThanStockIsRejected(), lines 275–277.
+
+Separate required outcome with no appropriate verification:
+
+The test does not verify that the available inventory quantity remains unchanged after the rejected export.
+
+Expected behavior and its source:
+
+TS-FR04-03 explicitly requires tồn không đổi.
+
+UC-04 / FR-04 requires that an export exceeding available stock must not be recorded.
+
+Exact code evidence:
+
+Test setup and assertions:
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L))
+    .thenReturn(Optional.of(inventory(p, 4)));
+
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+Relevant production code:
+
+Java
+if (change < 0 && before < quantity) {
+    throw new IllegalStateException("Insufficient stock for product: " + productId);
+}
+
+int after;
+
+try {
+    after = Math.addExact(before, change);
+} catch (ArithmeticException ex) {
+    throw new IllegalStateException("Inventory quantity overflow for product: " + productId);
+}
+
+inventory.setQuantityOnHand(after);
+
+Why this is an issue:
+
+The scenario starts with an available quantity of 4 and requests an export of 5. The production method checks the available quantity and throws before reaching inventory.setQuantityOnHand(after).
+
+However, the test does not retain the Inventory object returned by the stub or inspect its quantity after the rejection. The existing verify(transactionRepository, never()).save(any()) verifies that the mocked transaction repository's save method was not invoked; it does not establish that the inventory object's quantity remains unchanged.
+
+Therefore, the separate required outcome tồn không đổi is not directly verified.
+
+Concrete improvement suggestion:
+
+Retain the inventory object in a local variable and assert its quantity after the expected exception:
+
+Java
+Inventory availableInventory = inventory(p, 4);
+
+when(inventoryRepository.findByProductIdForUpdate(1L))
+    .thenReturn(Optional.of(availableInventory));
+
+assertThrows(
+    IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L)
+);
+
+assertEquals(4, availableInventory.getQuantityOnHand());
+verify(transactionRepository, never()).save(any());
+
+This checks the required unchanged in-memory inventory state without claiming that a mocked repository interaction proves durable database state.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The supplied package contains the direct requirement mapping, exact expected result, complete target method, relevant production control flow, inventory entity definition, and mocked repository context. These sources are sufficient to identify the specificity and completeness issues.
+
+E. SCOPE STATEMENT
+
+This review covers only dataset test T06, method function01_utcid09_exportGreaterThanStockIsRejected(), and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified within the supplied context and defined scope. It is not proof that the test is universally correct.
+
+This is a source-code review only. It does not validate production behavior by executing the test, verify actual database transaction rollback, or establish durable database persistence.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

@@ -1,0 +1,80 @@
+RUN: Gemini_P1_T11
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:56:49.526Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T11
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 369–379)
+
+Target test method: function18_utcid02_exportWithoutSupplierIsAllowed (in @Nested class ConfirmCreateUpdateSubmitCases)
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 56–72)
+
+SRS Use Case / Functional Requirement ID(s): UC-04 (Lập phiếu xuất kho), FR-04
+
+Test Specification ID(s): TS-FR04-01
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T11.txt (Requirement Mapping for UC-04 / FR-04 and TS-FR04-01)
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 369–379, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–382, specifically handleCreateDocument at lines 56–72, handleConfirmDocument at lines 111–180, applyDraftData at lines 253–314, and toResponse at lines 348–369)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	All existing assertions in function18_utcid02_exportWithoutSupplierIsAllowed verify exact expected values (StockDocumentTypeEnum.EXPORT, null, and StockDocumentStatusEnum.DRAFT) on specific StockDocumentDTO.Response fields rather than using weak or overly broad checks (such as assertNotNull). For the behavior each existing assertion is intended to verify, none is imprecise or overly general.	StockDocumentServiceTest.java lines 377–378 (assertEquals(StockDocumentTypeEnum.EXPORT, response.documentType()), assertNull(response.supplierId()), assertEquals(StockDocumentStatusEnum.DRAFT, response.status())); StockDocumentDTO.Response; StockDocumentService.java lines 56–72, 264–279.
+Assertion Completeness	U	The requirement mapping is Partial and supplies only UC-04 / FR-04 and TS-FR04-01 (which cover confirmed export recording and inventory deduction handled later in handleConfirmDocument), with no supplied acceptance criteria or test specification for Function18 · UTCID02 (draft export creation without a supplier). Without an authoritative specification defining which draft fields (documentCode, createdBy, documentDate, note, details) or repository interactions (documentRepository.saveAndFlush) are mandatory outcomes of handleCreateDocument, completeness cannot be defensibly judged as 0 or 1.	Requirement Mapping (Partial; UC-04 / FR-04; TS-FR04-01; Any additional approved acceptance criteria or method contract: None supplied); StockDocumentServiceTest.java lines 369–379; StockDocumentService.java lines 56–72, 111–180, 253–314.
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+Missing draft-creation specification (Function18 · UTCID02) and partial mapping to confirmation-level requirements (UC-04 / FR-04, TS-FR04-01):
+
+What is unclear, missing, or conflicting: The requirement mapping status is Partial, and no additional approved acceptance criteria or method contract is supplied for StockDocumentService#handleCreateDocument or Function18 · UTCID02 ("Function18 · UTCID02 – Tạo phiếu EXPORT hợp lệ không supplier"). The supplied SRS (UC-04 / FR-04: "Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận"; "hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công") and Test Specification (TS-FR04-01: "Điều kiện: Xuất số lượng nhỏ hơn tồn khả dụng. | Kết quả mong đợi: Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.") describe full export confirmation and stock reduction, which occur in handleConfirmDocument (lines 111–180). By contrast, handleCreateDocument (lines 56–72) creates a DRAFT document (StockDocumentStatusEnum.DRAFT) without touching inventory or transactions, and no authoritative source defines which draft attributes (documentCode, createdBy, documentDate, note, details) or persistence calls (documentRepository.saveAndFlush) are required observable outcomes of handleCreateDocument.
+
+Which category is affected: Assertion Completeness (assigned label U).
+
+Why it prevents a defensible decision: Production implementation details (StockDocumentService#handleCreateDocument and applyDraftData) and test names (function18_utcid02_exportWithoutSupplierIsAllowed) cannot independently establish undocumented business rules, whereas the inventory-deduction requirements in UC-04 / FR-04 and TS-FR04-01 fall outside handleCreateDocument's method boundary. Without the specification for Function18 · UTCID02 / draft creation, it cannot be established whether omitting checks on details, documentCode, createdBy, documentDate, note, or verify(documentRepository).saveAndFlush(...) is a missing-assertion defect (1) or whether asserting documentType, supplierId, and status is sufficient (0).
+
+Which exact source or clarification would resolve it: The test specification entry for Function18 · UTCID02 (referenced in StockDocumentServiceTest.java line 54 as Lab2_Final.xlsx, sheet Function18, column UTCID02) and/or an approved SRS functional requirement or method contract explicitly specifying the expected outputs and side effects of StockDocumentService#handleCreateDocument when creating a DRAFT EXPORT document without a supplier.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid02_exportWithoutSupplierIsAllowed and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. Assigning label 0 indicates only that no issue was identified from the supplied context within the defined scope and is not proof that the test is universally correct. This review is based strictly on static source-code and requirement inspection and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=U

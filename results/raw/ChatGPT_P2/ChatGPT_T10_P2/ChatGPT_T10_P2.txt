@@ -1,0 +1,175 @@
+RUN: ChatGPT_P2_T10
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1bc9-77c0-83ec-8efb-e7dc5ec9bcbe
+Saved: 2026-12-12T10:05:16.432Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T10
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid01_importCreatesDraftWithSupplierAndDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-01
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+REVIEW_INPUT_T10.txt — requirement mapping, target test, production code and project context.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java — target method, mocks, fixtures and helper methods.
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java — handleCreateDocument, handleConfirmDocument, applyDraftData and toResponse.
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The existing assertions use exact equality checks for the document code, status, creator ID, detail count and quantity. None is excessively broad or weak for the value it checks.
+
+	
+
+Test method, lines 364–366. TS-FR03-01 specifies a valid positive quantity scenario; the supplied context identifies this method as draft creation.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify that the document-saving repository operation is invoked. Stubbing saveAndFlush does not establish that the required save interaction actually occurred.
+
+	
+
+UC-03 postcondition and TS-FR03-01 expected result require the document to be saved. The target method uses documentRepository.saveAndFlush(document), but the test contains no corresponding verify.
+
+C. FINDINGS
+Assertion Specificity
+
+No issue detected within the supplied context and defined scope.
+
+Assertion Completeness
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 353–367.
+
+Separate required outcome with no appropriate verification: Invocation of the document-saving operation.
+
+Expected behavior and source:
+
+SRS UC-03, hậu điều kiện: “Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu; tồn kho tăng theo số lượng đã ghi nhận.”
+
+TS-FR03-01: “Phiếu được lưu; giao dịch nhập được ghi nhận; tồn tăng đúng số lượng.”
+
+For this target method, the relevant expected outcome is saving the draft document. Transaction recording and inventory updates belong to the later confirmation stage.
+
+Exact code evidence:
+
+Existing stubbing:
+
+Java
+when(documentRepository.saveAndFlush(any(StockDocument.class)))
+    .thenAnswer(invocation -> invocation.getArgument(0));
+
+Method invocation and assertions:
+
+Java
+var response = stockDocumentService.handleCreateDocument(
+    createRequest(StockDocumentTypeEnum.IMPORT, 2L,
+        List.of(detail(1L, 5))));
+
+assertEquals("DOC-1", response.documentCode());
+assertEquals(StockDocumentStatusEnum.DRAFT, response.status());
+assertEquals(7L, response.createdBy());
+assertEquals(1, response.details().size());
+assertEquals(5, response.details().get(0).quantity());
+
+Why this is an issue: The when(...).thenAnswer(...) statement configures the mock's behavior if saveAndFlush is invoked. It does not verify that the invocation occurred. The response assertions check returned values but do not independently establish that the repository-saving operation was performed. Consequently, an implementation that constructed the response without performing the required save could satisfy equivalent response assertions.
+
+Concrete improvement suggestion:
+
+Add an explicit Mockito verification:
+
+Java
+verify(documentRepository).saveAndFlush(any(StockDocument.class));
+
+Alternatively, use an ArgumentCaptor<StockDocument> to inspect the submitted document and its relevant details. Such a mock verification establishes invocation, not durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+D1. Partial mapping between the complete stock-in requirement and draft creation
+
+What is unclear: TS-FR03-01 includes document saving, transaction recording and inventory increase in its expected result. However, the SRS main flow places transaction recording and inventory updating after the user confirms recording. The supplied package also explicitly states that the target method creates a DRAFT document and that transaction/inventory effects occur during a later confirmation step.
+
+Category affected: Assertion Completeness.
+
+Why it limits the assessment: It prevents treating the absence of inventory updates and transaction recording as a definitive Completeness issue in handleCreateDocument. Those outcomes are outside this target method's responsibility. The missing verification of the document-saving operation remains independently supported.
+
+Source or clarification needed: A method-specific Test Specification expected result distinguishing draft creation from document confirmation, or an explicit mapping of TS-FR03-01 to the appropriate stage.
+
+No other material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the target test method function18_utcid01_importCreatesDraftWithSupplierAndDetails and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified for the category from the supplied context and within the defined scope. It is not proof of universal correctness.
+
+This review is based on supplied source code and specifications. It does not validate production behavior by executing the test, establish actual database persistence, or claim that any code change has been applied.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

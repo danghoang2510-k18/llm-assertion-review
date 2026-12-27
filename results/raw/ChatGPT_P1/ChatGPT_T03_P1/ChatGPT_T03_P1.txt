@@ -1,0 +1,233 @@
+RUN: ChatGPT_P1_T03
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d14b8-b558-83ec-a104-976253aa7595
+Saved: 2026-12-12T09:33:48.442Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T03
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid03_exportExactlyAllStockLeavesZero
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho; FR-04
+
+Test Specification ID(s): TS-FR04-02
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T03.txt — supplied SRS and Test Specification excerpts.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+Relevant enum definitions: StockDocumentStatusEnum, StockDocumentTypeEnum, InventoryTransactionTypeEnum, and ProductStatusEnum.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+The assertion checks only that inventory is nonnegative. It does not establish the required exact remaining quantity of zero. Incorrect positive balances would also pass.
+
+	
+
+Test lines 213–218; TS-FR04-02 explicitly requires tồn còn 0. UC-04 / FR-04 requires inventory to decrease correctly according to the confirmed export quantity.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify separate required outcomes of successful document confirmation and inventory transaction recording.
+
+	
+
+UC-04 / FR-04 requires the export document and transaction to be recorded. The production method sets the document status to COMPLETED, calls transactionRepository.save(transaction), and calls documentRepository.flush(), but the test does not verify these outcomes.
+
+REVIEW_T03_P1.txt
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid03_exportExactlyAllStockLeavesZero, line 218.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+Expected behavior and its source:
+
+TS-FR04-02: Xuất số lượng bằng tồn khả dụng. | Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0.
+
+UC-04 / FR-04: Hậu điều kiện: Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.
+
+Exact code evidence:
+
+Java
+Inventory stock = inventory(p, 10);
+...
+document.getDetails().get(0).setQuantity(10);
+...
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+stockDocumentService.handleConfirmDocument(1L);
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+Why this is an issue:
+
+The initial inventory is 10 and the export quantity is also 10. The expected remaining inventory is therefore exactly 0.
+
+However, assertTrue(stock.getQuantityOnHand() >= 0) accepts any nonnegative result, including 1, 5, or 10. Consequently, it cannot distinguish the required outcome from an incorrect implementation that fails to subtract the full export quantity.
+
+Concrete improvement suggestion:
+
+Java
+assertEquals(0, stock.getQuantityOnHand());
+
+This directly verifies the exact remaining inventory required by TS-FR04-02.
+
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid03_exportExactlyAllStockLeavesZero, lines 216–218.
+
+Separate required outcome with no appropriate verification:
+
+Successful export confirmation must also record the stock document and its corresponding inventory transaction. The test invokes the confirmation method but does not verify the completed document state or the inventory transaction recording interaction.
+
+Expected behavior and its source:
+
+UC-04 / FR-04, postcondition: Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.
+
+UC-04 / FR-04, main flow (steps 3–5): The system saves the document/transaction, reduces inventory, and notifies success.
+
+TS-FR04-02: The transaction is accepted when the exported quantity equals available inventory.
+
+Exact code evidence from the target test:
+
+Java
+stockDocumentService.handleConfirmDocument(1L);
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+There is no assertion on document.getStatus() and no Mockito verification of transactionRepository.save(...).
+
+The corresponding production implementation contains:
+
+Java
+transactionRepository.save(transaction);
+
+and:
+
+Java
+document.setStatus(StockDocumentStatusEnum.COMPLETED);
+documentRepository.flush();
+
+Why this is an issue:
+
+The SRS specifies successful document and transaction recording as part of the export workflow. Checking only the in-memory inventory quantity does not establish that the corresponding inventory transaction was submitted for recording or that the document reached its completed state.
+
+These are separate observable outcomes from the exact remaining inventory quantity addressed in F1.
+
+Since the repositories are mocked, verifying transactionRepository.save(...) would establish the invocation and allow inspection of the submitted transaction. It would not establish durable database persistence.
+
+Concrete improvement suggestion:
+
+Verify the completed document state:
+
+Java
+assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());
+
+Capture and verify the transaction submitted to the mocked repository:
+
+Java
+ArgumentCaptor<InventoryTransaction> captor =
+    ArgumentCaptor.forClass(InventoryTransaction.class);
+
+verify(transactionRepository).save(captor.capture());
+
+InventoryTransaction transaction = captor.getValue();
+assertEquals(InventoryTransactionTypeEnum.EXPORT, transaction.getTransactionType());
+assertEquals(10, transaction.getQuantityBefore());
+assertEquals(0, transaction.getQuantityAfter());
+
+These checks complement the exact inventory assertion in F1 by covering the separate successful-recording outcomes.
+
+REVIEW_T03_P1.txt
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The supplied input package provides a direct SRS/Test Specification mapping, the complete target test method and relevant test-class scaffold, the production method, and the relevant entity and repository definitions. Both categories can be assessed from the supplied evidence.
+
+E. SCOPE STATEMENT
+
+This review covers only the target test method function01_utcid03_exportExactlyAllStockLeavesZero and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness.
+
+This review is a source-code review only. It does not validate production behavior by executing the test, verify actual database persistence, or establish transaction durability.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

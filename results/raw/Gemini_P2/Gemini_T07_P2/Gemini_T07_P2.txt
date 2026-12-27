@@ -1,0 +1,49 @@
+RUN: Gemini_P2_T07
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:45:55.512Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T07
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 280–290)
+
+Target test method: function01_utcid10_importOverflowIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 (Lập phiếu nhập kho), FR-03
+
+Test Specification ID(s): TS-FR03-04
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used: REVIEW_INPUT_T07.txt (supplying UC-03 / FR-03 SRS excerpts, TS-FR03-04 Test Specification excerpt, src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java lines 1–163 and 280–290, src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java lines 1–382, and related domain entities, repositories, and enums)
+   
+REVIEW_T07_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	assertThrows(IllegalStateException.class, ...) verifies the exact exception type deliberately thrown on the integer-overflow rejection path rather than an overly broad supertype (Exception or RuntimeException), and no exact exception message is required by any supplied requirement. verify(transactionRepository, never()).save(any()) unambiguously verifies zero save invocations on transactionRepository.	StockDocumentServiceTest.java lines 288–289; StockDocumentService.java lines 151–155; UC-03 / FR-03 ("Ràng buộc nghiệp vụ: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống."); TS-FR03-04 ("Kết quả mong đợi: Hệ thống từ chối dữ liệu theo quy tắc số lượng; yêu cầu người dùng sửa.")
+Assertion Completeness	0	Within StockDocumentService#handleConfirmDocument's responsibility for this negative scenario, the test verifies both the rejection of the overflowing import (assertThrows(IllegalStateException.class, ...)) and the absence of inventory transaction recording (verify(transactionRepository, never()).save(any())). Although the mapping is Partial because TS-FR03-04 explicitly lists zero, negative, or malformed quantities rather than integer overflow of resulting stock, no additional separate observable outcome is mandated by the supplied SRS or Test Specification for this rejection case.	StockDocumentServiceTest.java lines 282–290; StockDocumentService.java lines 111–180; UC-03 / FR-03 ("Hậu điều kiện", "Luồng thay thế", "Ràng buộc nghiệp vụ"); TS-FR03-04
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the single target unit-test method StockDocumentServiceTest#function01_utcid10_importOverflowIsRejected (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 280–290) and evaluates only Assertion Specificity and Assertion Completeness. A label of 0 indicates that no issue was identified within the supplied context and defined scope, and is not proof of universal test correctness. This source-code review does not execute the test or validate runtime production behavior.
+   
+REVIEW_T07_P2.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=0

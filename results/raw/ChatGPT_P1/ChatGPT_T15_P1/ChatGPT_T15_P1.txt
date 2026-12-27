@@ -1,0 +1,118 @@
+RUN: ChatGPT_P1_T15
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2ff8-30c8-83ec-9848-7fc1ed00871d
+Saved: 2026-12-12T11:30:18.244Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T15
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function19_utcid01_updatesDraftAndReplacesDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-02
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+Relevant repository interfaces and enum definitions supplied in the package
+
+Embedded SRS excerpts for UC-03 and UC-04 and Test Specification TS-FR03-02
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+U
+
+	
+
+The test makes exact checks on the returned DRAFT status, the number of details, and the quantity. However, the supplied expected-behavior sources do not establish the complete expected outcome for updating a DRAFT document. TS-FR03-02 concerns multiple valid product lines and inventory increases, whereas this test updates an EXPORT draft with one detail. Consequently, the available evidence does not establish whether the existing checks are sufficiently precise for the intended update behavior.
+
+	
+
+Test method lines 452–455; SRS UC-03/UC-04; TS-FR03-02. The package explicitly notes that updating a DRAFT document has no dedicated TS row.
+
+
+
+
+Assertion Completeness
+
+	
+
+U
+
+	
+
+The test checks the resulting status, detail count, detail quantity, and invocation of flush(). It does not explicitly check other updated values, such as the document code or detail product ID. However, no supplied update-draft requirement specifies which of these outcomes must be verified. The partial mapping therefore prevents a defensible decision that any omitted check is a required outcome.
+
+	
+
+Test method lines 448–455; handleUpdateDraft and applyDraftData in StockDocumentService.java; SRS UC-03/UC-04; TS-FR03-02.
+
+C. FINDINGS
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. Missing dedicated expected-behavior specification for updating a DRAFT document
+
+What is unclear: The supplied SRS describes stock-document creation and confirmation workflows. TS-FR03-02 specifies a scenario involving multiple valid product lines and expects each detail to be saved correctly and inventory to increase accordingly. The package explicitly states that updating a DRAFT document is not described by a dedicated TS row. The target test instead updates an existing EXPORT document in DRAFT status with a single detail.
+
+Category affected: Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: Without an authoritative update-draft expected result, it is not possible to establish whether the current assertions sufficiently verify the required outcomes or whether additional checks for document fields, product identity, or other details are mandatory. The inventory expectations in UC-03 and UC-04 concern recorded transactions; the supplied production flow places inventory changes in handleConfirmDocument, not handleUpdateDraft. Those inventory effects should not be assumed to be required assertions in this target method.
+
+Exact source or clarification that would resolve it: An approved Test Specification criterion mapped specifically to handleUpdateDraft, defining the expected document fields, detail replacement results, response values, and any required side effects for updating a DRAFT document.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function19_utcid01_updatesDraftAndReplacesDetails, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified from the supplied context and is not proof of universal correctness. Labels of U indicate that the supplied evidence is insufficient to make a defensible decision. This review is based on source inspection and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=U; Completeness=U

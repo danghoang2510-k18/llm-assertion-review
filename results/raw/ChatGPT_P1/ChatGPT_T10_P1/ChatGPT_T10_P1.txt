@@ -1,0 +1,171 @@
+RUN: ChatGPT_P1_T10
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1b65-6f78-83ec-86bf-00e36819b401
+Saved: 2026-12-12T10:02:31.501Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T10
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid01_importCreatesDraftWithSupplierAndDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-01
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+REVIEW_T10.txt — supplied test, production code, mapped requirements and related types.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+Relevant entity, repository and enum definitions included in the input package.
+
+The SRS and Test Specification excerpts embedded in the input package; separate source paths were not supplied. 
+REVIEW_T10_P1.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The existing assertions use exact equality checks for the document code, status, creator ID, detail count and quantity. No existing assertion is sufficiently broad or weak to establish a specificity issue for the outcome it checks.
+
+	
+
+Test method, lines 364–366; SRS UC-03 and TS-FR03-01 describe a valid stock-import scenario. 
+REVIEW_T10_P1.txt
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify that the created document is an IMPORT document associated with the supplied supplier and product. Checking only the detail count and quantity does not establish the identity of the document type, supplier or product line.
+
+	
+
+SRS UC-03 requires recording the import document according to its information and product lines. TS-FR03-01 specifies a valid supplier and product. Test method, lines 362–366. 
+REVIEW_T10_P1.txt
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 362–366.
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate expected output attributes are not verified: the document type, supplier association and product identity in the returned detail.
+
+Expected behavior and its source:
+
+SRS UC-03: “Ghi nhận hàng nhập kho theo thông tin phiếu và các dòng sản phẩm”.
+
+SRS UC-03: The system checks document, product and supplier information.
+
+TS-FR03-01: “Lập phiếu với nhà cung cấp, sản phẩm và số lượng dương hợp lệ.”
+
+The scenario is an import document with a supplier and a specified product. The test supplies StockDocumentTypeEnum.IMPORT, supplier ID 2L, and product ID 1L.
+
+Exact code evidence:
+
+The test invokes the service with the import type, supplier and product:
+
+Java
+var response = stockDocumentService.handleCreateDocument(
+    createRequest(StockDocumentTypeEnum.IMPORT, 2L,
+        List.of(detail(1L, 5)))
+);
+
+It then checks:
+
+Java
+assertEquals("DOC-1", response.documentCode());
+assertEquals(StockDocumentStatusEnum.DRAFT, response.status());
+assertEquals(7L, response.createdBy());
+assertEquals(1, response.details().size());
+assertEquals(5, response.details().get(0).quantity());
+
+There is no assertion for response.documentType(), response.supplierId() or response.details().get(0).productId().
+
+The supplied StockDocumentDTO.Response exposes documentType and supplierId, while DetailResponse exposes productId. The production toResponse method maps these attributes into the response (production source, lines 358–368).
+
+Concise explanation of why this is an issue:
+
+The current assertions establish that the response contains one detail with quantity 5, but they do not establish that the detail belongs to product 1. Similarly, the test does not establish that the returned document is an IMPORT document associated with supplier 2. A response containing the same document code, status, creator, detail count and quantity but an incorrect supplier, document type or product identity could still satisfy the existing assertions.
+
+These are separate expected output attributes of the supplied import scenario. Their omission is a Completeness issue, not a weakness in the precision of the existing equality assertions.
+
+Concrete improvement suggestion:
+
+Add assertions for the missing response attributes:
+
+Java
+assertEquals(StockDocumentTypeEnum.IMPORT, response.documentType());
+assertEquals(2L, response.supplierId());
+assertEquals(1L, response.details().get(0).productId());
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. What is unclear, missing, or conflicting: TS-FR03-01 expects the import transaction to be recorded and inventory to increase by the specified quantity. However, the target method handleCreateDocument creates a DRAFT document. The supplied production code places inventory updates and transaction creation in handleConfirmDocument, a later confirmation operation.
+
+Category affected: Assertion Completeness.
+
+Why it prevents a fully defensible decision: The mapped Test Specification covers outcomes beyond the responsibility of the target method. It is therefore not defensible to treat the absence of transaction and inventory assertions in this draft-creation test as a Completeness defect. The mapping is explicitly Partial, and the package identifies this discrepancy.
+
+Exact source or clarification that would resolve it: A Test Specification mapping specifically defining the expected outcomes for handleCreateDocument, or clarification of whether TS-FR03-01 is intended to cover draft creation or the later confirmation flow.
+
+This limitation does not remove F1: the missing document type, supplier ID and product ID checks are independently supported by the supplied scenario and SRS description.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function18_utcid01_importCreatesDraftWithSupplierAndDetails, and the two categories Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified for that category from the supplied context and within the defined scope; it is not proof of universal correctness. This is a source-code review only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

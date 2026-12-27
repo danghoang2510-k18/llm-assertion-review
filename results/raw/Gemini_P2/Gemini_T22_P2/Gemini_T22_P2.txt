@@ -1,0 +1,116 @@
+RUN: Gemini_P2_T22
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T11:40:18.344Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T22
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, lines 479–496)
+
+Target test method: function26_utcid01_createsDraftWithSnapshotAndPositiveDifference
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleCreateStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09, FR-09
+
+Test Specification ID(s): TS-FR09-01
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StocktakeDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StocktakeRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StocktakeStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 495 checks assertTrue(response.details().get(0).quantityDifference() > 0) instead of asserting the exact calculated difference 2 (12 - 10), which allows any arbitrary positive number to pass.	UC-09 / FR-09 ("Tính chênh lệch giữa tồn hệ thống và số đếm"); TS-FR09-01 ("Chênh lệch được tính đúng"); StocktakeService.java line 95; StocktakeServiceTest.java lines 484, 487–488, 495.
+Assertion Completeness	1	Within handleCreateStocktake's draft-creation scope, the test verifies quantityActual and checks quantityDifference, but never asserts the snapshotted system quantity response.details().get(0).quantitySystem() (10) returned for user confirmation. (Confirmation/adjustment steps belong to handleConfirmStocktake.)	UC-09 / FR-09 Main Flow steps 3–5 ("Hệ thống truy vấn lượng tồn hệ thống... Hiển thị tồn hệ thống, số đếm và chênh lệch để người dùng xác nhận."); StocktakeService.java lines 93, 288; StocktakeServiceTest.java lines 484, 490–495.
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, StocktakeServiceTest.AdditionalCases#function26_utcid01_createsDraftWithSnapshotAndPositiveDifference, line 495
+
+Existing assertion/verification that is too weak: assertTrue(response.details().get(0).quantityDifference() > 0);
+
+Expected behavior and its source: UC-09 / FR-09 requires calculating the difference between system stock and counted quantity ("Tính chênh lệch giữa tồn hệ thống và số đếm" / "Hệ thống kiểm tra số đếm và tính chênh lệch"), and TS-FR09-01 specifies that when actual count (12) exceeds system stock (10), the difference is calculated accurately ("Điều kiện: Số đếm thực tế lớn hơn tồn hệ thống. | Kết quả mong đợi: Chênh lệch được tính đúng..."), which corresponds to 12 - 10 = 2 (StocktakeService.java line 95: Math.subtractExact(quantityActual, quantitySystem)).
+
+Exact code evidence:
+
+Java
+ 484 |             when(inventoryRepository.findWithProductByProductId(1L)).thenReturn(Optional.of(inventory(spA, 10)));
+ ...
+ 487 |             StocktakeDTO.Response response = stocktakeService.handleCreateStocktake(
+ 488 |                 createRequest(List.of(new StocktakeDTO.DetailRequest(1L, 12, null))));
+ ...
+ 495 |             assertTrue(response.details().get(0).quantityDifference() > 0);
+
+
+Concise explanation of why this is an issue: Asserting > 0 only checks the sign of quantityDifference and cannot distinguish the exact required difference 2 from meaningful incorrect positive outputs (such as 1, 12, or 22 if quantities were summed instead of subtracted).
+
+Concrete improvement suggestion: Replace assertTrue(response.details().get(0).quantityDifference() > 0); with assertEquals(2, response.details().get(0).quantityDifference());.
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, StocktakeServiceTest.AdditionalCases#function26_utcid01_createsDraftWithSnapshotAndPositiveDifference, lines 490–495
+
+Separate required outcome with no appropriate verification: Missing assertion on the snapshotted system stock quantity response.details().get(0).quantitySystem() (expected 10).
+
+Expected behavior and its source: UC-09 / FR-09 Main Flow steps 3–5 requires the system to retrieve the system stock quantity and present system stock, counted quantity, and difference for user confirmation ("Hệ thống truy vấn lượng tồn hệ thống. Hệ thống kiểm tra số đếm và tính chênh lệch. Hiển thị tồn hệ thống, số đếm và chênh lệch để người dùng xác nhận."). In StocktakeService#handleCreateStocktake (lines 83, 93, 288), quantitySystem is captured from inventory.getQuantityOnHand() (10) and returned in StocktakeDTO.DetailResponse#quantitySystem.
+
+Exact code evidence:
+
+Java
+ 484 |             when(inventoryRepository.findWithProductByProductId(1L)).thenReturn(Optional.of(inventory(spA, 10)));
+ ...
+ 490 |             assertEquals("ST-001", response.stocktakeCode());
+ 491 |             assertEquals(StocktakeStatusEnum.DRAFT, response.status());
+ 492 |             assertEquals(7L, response.createdBy());
+ 493 |             assertEquals(1, response.details().size());
+ 494 |             assertEquals(12, response.details().get(0).quantityActual());
+ 495 |             assertTrue(response.details().get(0).quantityDifference() > 0);
+
+
+Concise explanation of why this is an issue: Although the test asserts quantityActual() (12) and checks quantityDifference(), it omits any verification of quantitySystem() (10), leaving a distinct required output field of the draft stocktake detail unverified. (Subsequent confirmation and inventory adjustment steps in UC-09 / TS-FR09-01 lie outside handleCreateStocktake's responsibility and are handled by handleConfirmStocktake.)
+
+Concrete improvement suggestion: Add assertEquals(10, response.details().get(0).quantitySystem()); to verify the snapshotted system quantity in response.details().get(0).
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StocktakeServiceTest.AdditionalCases#function26_utcid01_createsDraftWithSnapshotAndPositiveDifference and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates only that no issue was identified for that category from the supplied context and defined scope, and is not proof of universal test correctness. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

@@ -1,0 +1,127 @@
+RUN: ChatGPT_P2_T11
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2c33-ba60-83ec-8f9c-f0c262c5ee01
+Saved: 2026-12-12T11:14:10.573Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T11
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid02_exportWithoutSupplierIsAllowed
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho; FR-04
+
+Test Specification ID(s): TS-FR04-01
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+Supplied SRS and Test Specification excerpts.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+U
+
+	
+
+The existing assertions use exact equality and null checks, so their observations are precise. However, the supplied requirements do not establish whether an EXPORT document created without a supplier must have these particular response values or a DRAFT status. The mapped specification describes a later recorded-export outcome, not this draft-creation scenario. Their adequacy against the intended required behavior therefore cannot be determined.
+
+	
+
+Test method lines 377–378; UC-04 / FR-04; TS-FR04-01.
+
+
+
+
+Assertion Completeness
+
+	
+
+U
+
+	
+
+The test checks document type, supplier ID, and status. The supplied sources do not define the complete set of required outcomes for creating an EXPORT draft without a supplier. The inventory reduction and recorded-document outcomes in TS-FR04-01 belong to the confirmation stage, so their absence from this creation test cannot independently establish a Completeness issue.
+
+	
+
+Test method lines 371–378; TS-FR04-01; StockDocumentService#handleCreateDocument and StockDocumentService#handleConfirmDocument.
+
+C. FINDINGS
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+D1. Incomplete requirement mapping for the draft-creation scenario
+
+What is unclear: The mapping is marked Partial. UC-04 describes recording an export document after checking available inventory. TS-FR04-01 specifies: “Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.” However, the target test creates an EXPORT document without a supplier and expects a DRAFT response. Neither supplied requirement excerpt explicitly defines whether a supplier is optional for EXPORT document creation or establishes the expected response fields and status for this specific draft-creation scenario.
+
+Categories affected: Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: Without an authoritative expected behavior for this creation scenario, it is not possible to determine whether the three existing assertions precisely verify the required outcomes or whether another required creation-stage outcome is missing. The production code separates creation from confirmation: handleCreateDocument creates and saves a DRAFT document, while handleConfirmDocument performs inventory updates, saves inventory transactions, and completes the document. Consequently, the recorded-export and inventory-reduction outcomes cannot automatically be demanded from this target method.
+
+Exact source or clarification needed: An approved acceptance criterion or Test Specification mapping specifically covering creation of an EXPORT draft without a supplier. It should define whether supplierId may be null, the expected response status and other required response fields, and any additional outcomes required at creation. The SRS/Test Specification mapping should also explicitly distinguish draft creation from document confirmation.
+
+The relevant production flow is supplied in StockDocumentService#handleCreateDocument (lines 55–72) and StockDocumentService#handleConfirmDocument (lines 111–179). The requirement excerpts and target test are provided in the input package. 
+REVIEW_T11_P2.txt
+ 
+REVIEW_T11_P2.txt
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function18_utcid02_exportWithoutSupplierIsAllowed, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct. Label U indicates that the supplied evidence is insufficient to make a defensible classification.
+
+This review is a source-code review only. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=U; Completeness=U

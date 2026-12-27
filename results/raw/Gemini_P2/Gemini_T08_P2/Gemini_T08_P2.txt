@@ -1,0 +1,109 @@
+RUN: Gemini_P2_T08
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:48:51.712Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T08
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class ConfirmCreateUpdateSubmitCases), src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 322–331)
+
+Target test method: function01_utcid14_zeroQuantityIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 110–180)
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-04, TS-FR04-04
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	assertThrows(Exception.class, ...) is too broad and would pass if handleConfirmDocument(1L) failed due to an unrelated exception (such as NullPointerException or IdInvalidException) rather than the specific IllegalStateException deliberately thrown when detail.getQuantity() <= 0. verifyNoInteractions(inventoryRepository, transactionRepository) is sufficiently specific for confirming no inventory or transaction repository calls occur.	StockDocumentServiceTest.java line 329 (assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));); StockDocumentService.java lines 114 and 342–344 (throw new IllegalStateException("Invalid document quantity");); UC-04 / FR-04 and TS-FR04-04.
+Assertion Completeness	0	Both required observable outcomes in TS-FR04-04 ("Từ chối ghi nhận và không thay đổi tồn kho") for an export document with zero quantity are verified: confirmation rejection via assertThrows(...) and absence of inventory/transaction updates via verifyNoInteractions(inventoryRepository, transactionRepository).	StockDocumentServiceTest.java lines 329–330; UC-04 / FR-04 ("Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu.") and TS-FR04-04 ("Điều kiện: Số lượng xuất bằng 0, âm hoặc không phải số nguyên hợp lệ theo quy định. | Kết quả mong đợi: Từ chối ghi nhận và không thay đổi tồn kho.").
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid14_zeroQuantityIsRejected, line 329
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L)); checks for Exception.class instead of the specific IllegalStateException.class.
+
+Expected behavior and its source: Under UC-04 / FR-04 (Luồng thay thế: "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu.") and TS-FR04-04 ("Điều kiện: Số lượng xuất bằng 0, âm hoặc không phải số nguyên hợp lệ theo quy định. | Kết quả mong đợi: Từ chối ghi nhận và không thay đổi tồn kho."), confirming an export document whose detail quantity is 0 must be rejected. In the supplied production code (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 114 and 342–344), handleConfirmDocument invokes validateDocument(document), which explicitly throws IllegalStateException when detail.getQuantity() == null || detail.getQuantity() <= 0.
+
+Exact code evidence:
+
+Test (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 326–329):
+
+Java
+StockDocument document = pendingDocument(StockDocumentTypeEnum.EXPORT, null, p);
+document.getDetails().get(0).setQuantity(0);
+stubPendingDocument(document);
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+
+Production (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 111–114 and 342–344):
+
+Java
+public StockDocumentDTO.Response handleConfirmDocument(Long id) {
+    StockDocument document = getLockedDocument(id);
+    requireStatus(document, StockDocumentStatusEnum.PENDING_CHECK);
+    validateDocument(document);
+
+Java
+if (detail.getQuantity() == null || detail.getQuantity() <= 0) {
+    throw new IllegalStateException("Invalid document quantity");
+}
+
+
+Concise explanation of why this is an issue: Exception.class is the top-level exception superclass and would pass if handleConfirmDocument(1L) threw any unrelated exception (such as an unexpected NullPointerException or IdInvalidException), failing to distinguish the intended zero-quantity rejection (IllegalStateException) from unintended failures.
+
+Concrete improvement suggestion: Narrow the expected exception type on line 329 from Exception.class to IllegalStateException.class:
+
+Java
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid14_zeroQuantityIsRejected and the two evaluation dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates that no issue was identified from the supplied context within the defined scope and is not proof of universal correctness. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

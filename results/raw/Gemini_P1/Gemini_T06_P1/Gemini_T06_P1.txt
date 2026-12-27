@@ -1,0 +1,155 @@
+RUN: Gemini_P1_T06
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:41:00.024Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T06
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 268–278; nested class ConfirmCreateUpdateSubmitCases)
+
+Target test method: function01_utcid09_exportGreaterThanStockIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04, FR-04
+
+Test Specification ID(s): TS-FR04-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	assertThrows(Exception.class, ...) uses the overly broad Exception.class and ignores the exception message, so the test passes even if an unrelated exception occurs instead of the deliberate insufficient-stock IllegalStateException rejection.	StockDocumentServiceTest.java line 276; StockDocumentService.java lines 145–147; UC-04 / FR-04; TS-FR04-03
+Assertion Completeness	1	The test verifies that no transaction is saved (verify(transactionRepository, never()).save(any())), but omits any verification of the separate required outcome that available stock remains unchanged (tồn không đổi).	StockDocumentServiceTest.java lines 275–277; StockDocumentService.java line 157; UC-04 / FR-04; TS-FR04-03
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid09_exportGreaterThanStockIsRejected, line 276
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L)); is overly broad and does not verify the specific rejection type or insufficient-stock error message.
+
+Expected behavior and its source:
+
+UC-04 / FR-04: "Luồng thay thế: Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu." and "Ràng buộc nghiệp vụ: Không cho xuất vượt tồn khả dụng theo quy tắc nghiệp vụ; tồn kho phải được cập nhật sau khi giao dịch được ghi nhận." (Alternative flow: When data is invalid or stock is insufficient, the system notifies an error and does not record the document; export exceeding available stock is prohibited.)
+
+TS-FR04-03: "Điều kiện: Xuất nhiều hơn tồn khả dụng. | Kết quả mong đợi: Từ chối ghi nhận; tồn không đổi; có thông báo không đủ hàng." (Expected result: Reject recording; stock unchanged; insufficient stock notification/message is provided.)
+
+Production contract (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 145–147): throws IllegalStateException("Insufficient stock for product: " + productId) when change < 0 && before < quantity.
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, line 276):
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+
+Production (StockDocumentService.java, lines 145–147):
+
+Java
+if (change < 0 && before < quantity) {
+    throw new IllegalStateException("Insufficient stock for product: " + productId);
+}
+
+
+Concise explanation of why this is an issue: Asserting Exception.class matches any checked or unchecked exception (such as NullPointerException or IdInvalidException), so the test would still pass if handleConfirmDocument(1L) failed due to an unrelated defect before reaching the stock check, and it does not verify that the rejection message reflects insufficient stock (có thông báo không đủ hàng).
+
+Concrete improvement suggestion: Assert IllegalStateException.class and verify the exception message indicates insufficient stock:
+
+Java
+IllegalStateException exception = assertThrows(
+    IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L)
+);
+assertTrue(exception.getMessage().contains("Insufficient stock"));
+
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid09_exportGreaterThanStockIsRejected, lines 275–277
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome that stock remains unchanged (tồn không đổi) has no assertion verifying the stubbed Inventory entity's quantityOnHand after rejection.
+
+Expected behavior and its source:
+
+TS-FR04-03: "Điều kiện: Xuất nhiều hơn tồn khả dụng. | Kết quả mong đợi: Từ chối ghi nhận; tồn không đổi; có thông báo không đủ hàng." (Expected result explicitly requires that stock remains unchanged: tồn không đổi.)
+
+UC-04 / FR-04: "Tiêu chí kiểm thử: Hệ thống kiểm tra tồn khả dụng; không ghi nhận nếu dữ liệu không hợp lệ hoặc thiếu tồn."
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, lines 275–277):
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory(p, 4)));
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+
+Production (StockDocumentService.java, line 157):
+
+Java
+inventory.setQuantityOnHand(after);
+
+
+Concise explanation of why this is an issue: StockDocumentService#handleConfirmDocument updates stock levels by mutating inventory.setQuantityOnHand(after) in memory (StockDocumentService.java line 157). Because inventory(p, 4) is constructed inline inside when(...) without retaining a reference, the test only verifies that no InventoryTransaction is saved (transactionRepository) and never checks that inventory.getQuantityOnHand() remains 4 (tồn không đổi).
+
+Concrete improvement suggestion: Retain a reference to the Inventory fixture before stubbing and assert that its quantityOnHand remains 4 after the exception is thrown:
+
+Java
+Inventory inventory = inventory(p, 4);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory));
+// ... assertThrows ...
+assertEquals(4, inventory.getQuantityOnHand());
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid09_exportGreaterThanStockIsRejected and the two assertion-quality dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates only that no issue was identified from the supplied context within the defined review scope and is not proof of universal test correctness. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

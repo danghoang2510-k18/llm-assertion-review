@@ -1,0 +1,164 @@
+RUN: ChatGPT_P1_T14
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2eae-997c-83ec-996e-f385cf5bbd96
+Saved: 2026-12-12T11:25:53.100Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T14
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid09_duplicateProductRejected (lines 437–444)
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+Relevant repository interface definitions supplied in the input package.
+
+REVIEW_T14_P1.txt
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) accepts exceptions unrelated to duplicate-product rejection. The production method deliberately throws the more precise IllegalArgumentException for duplicate product IDs.
+
+	
+
+Test: StockDocumentServiceTest.java, line 442. Production: StockDocumentService.java, applyDraftData(), lines 289–290. SRS: UC-03/FR-03 general product-line validity constraint; UC-04/FR-04 invalid-data rejection.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+The test checks rejection through an exception assertion and checks that documentRepository.saveAndFlush(...) is not invoked. The target method creates a draft document; inventory changes and transaction creation belong to the separate confirmation flow. No additional required outcome within this method's responsibility is demonstrably unverified.
+
+	
+
+Test: StockDocumentServiceTest.java, lines 442–443. SRS: UC-03/FR-03 and UC-04/FR-04. Test Specification: TS-FR03-03. Production: handleCreateDocument() versus handleConfirmDocument().
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid09_duplicateProductRejected(), line 442.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+
+Expected behavior and its source:
+
+SRS UC-03/FR-03 states: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ.
+
+SRS UC-04/FR-04 requires rejection when document data is invalid.
+
+TS-FR03-03 specifies rejection for invalid supplier/product information or references to nonexistent objects. Its explicit condition does not enumerate duplicate product lines; the supplied mapping identifies duplicate lines as covered only by the general product-line validity constraint.
+
+The production method supplies the precise observable exception for its duplicate-product rejection path.
+
+Exact code evidence:
+
+In StockDocumentService.java, applyDraftData(), lines 289–290:
+
+Java
+if (!productIds.add(request.productId())) {
+    throw new IllegalArgumentException("Duplicate product in document: " + request.productId());
+}
+
+Why this is an issue:
+
+Exception.class is too broad to distinguish the intended duplicate-product rejection from unrelated failures. For example, an unexpected NullPointerException would also satisfy this assertion because it is an Exception.
+
+The supplied production code deliberately throws IllegalArgumentException when a product ID is duplicated. The existing assertion therefore does not verify the rejection with sufficient precision.
+
+Concrete improvement suggestion:
+
+Use the specific exception type demonstrated by the rejection path:
+
+Java
+assertThrows(IllegalArgumentException.class, () ->
+    stockDocumentService.handleCreateDocument(
+        createRequest(
+            StockDocumentTypeEnum.EXPORT,
+            null,
+            List.of(detail(1L, 1), detail(1L, 2))
+        )
+    )
+);
+Completeness
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The requirement mapping is marked Partial, and TS-FR03-03 does not explicitly enumerate duplicate product lines. The supplied SRS nevertheless provides the general product-line validity constraint and invalid-data rejection requirement. The production method also identifies the duplicate-rejection path and its specific exception type. These sources support evaluating the existing verification without treating the mapping as Direct.
+
+The expected transaction creation and inventory updates belong to the confirmation flow (handleConfirmDocument()), rather than the target draft-creation method (handleCreateDocument()). They are therefore not treated as missing assertions in this review.
+
+E. SCOPE STATEMENT
+
+This review covers only T14, function18_utcid09_duplicateProductRejected(), and the two specified dimensions: Assertion Specificity and Assertion Completeness. Label 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness. This review evaluates the supplied source code only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=0

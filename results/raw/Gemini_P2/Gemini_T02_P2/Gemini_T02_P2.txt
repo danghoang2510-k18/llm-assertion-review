@@ -1,0 +1,169 @@
+RUN: Gemini_P2_T02
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:29:35.673Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T02
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 189–205)
+
+Target test method: function01_utcid02_export_updatesInventoryAndRecordsNegativeChange
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 / FR-04
+
+Test Specification ID(s): TS-FR04-01, TS-FR04-05
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	The existing inventory assertion assertTrue(stock.getQuantityOnHand() < 10) only checks that stock decreased rather than verifying the exact post-export quantity (6, i.e., 10 - 4), allowing arbitrary incorrect reductions to pass.	StockDocumentServiceTest.java:203; UC-04 / FR-04 ("lượng tồn được giảm đúng theo số lượng xuất đã xác nhận"); TS-FR04-01 ("tồn giảm đúng bằng lượng xuất"); TS-FR04-05 ("mức giảm tồn khớp số lượng được xác nhận").
+Assertion Completeness	1	The test does not verify that the export document itself was recorded/completed (StockDocumentStatusEnum.COMPLETED on document or the returned StockDocumentDTO.Response), nor does it check the recorded InventoryTransaction quantity fields (quantityChange = -4, quantityBefore = 10, quantityAfter = 6) and product/detail consistency.	StockDocumentServiceTest.java:199-204; StockDocumentService.java:159-179; UC-04 / FR-04 ("Phiếu xuất được lưu", "hệ thống lưu phiếu/giao dịch"); TS-FR04-01 ("Phiếu xuất được ghi nhận"); TS-FR04-05 ("đối chiếu phiếu, chi tiết, giao dịch và tồn. | Các dữ liệu liên quan nhất quán; mức giảm tồn khớp số lượng được xác nhận").
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, line 203
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertTrue(stock.getQuantityOnHand() < 10); is too weak to verify the exact stock decrease.
+
+Expected behavior and its source: Exporting a quantity smaller than available stock (4 units out of 10 on hand) must reduce inventory by the exact confirmed export quantity, leaving 6 units on hand. Sources:
+
+UC-04 / FR-04 (Hậu điều kiện): “Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.”
+
+TS-FR04-01 (Kết quả mong đợi): “Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.”
+
+TS-FR04-05 (Kết quả mong đợi): “Các dữ liệu liên quan nhất quán; mức giảm tồn khớp số lượng được xác nhận.”
+
+Exact code evidence:
+
+Java
+ 194 |             document.getDetails().get(0).setQuantity(4);
+ 195 |             Inventory stock = inventory(p, 10);
+ ...
+ 203 |             assertTrue(stock.getQuantityOnHand() < 10);
+
+
+Concise explanation of why this is an issue: Checking stock.getQuantityOnHand() < 10 passes for any value strictly less than 10 (such as 9, 5, 0, or negative numbers) and cannot distinguish the required exact reduction by 4 (6 remaining) from an off-by-one or wrong-sign/wrong-magnitude calculation defect.
+
+Concrete improvement suggestion: Replace assertTrue(stock.getQuantityOnHand() < 10); with assertEquals(6, stock.getQuantityOnHand());.
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, lines 199–204
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome — recording/completing the export stock document — has no assertion or verification.
+
+Expected behavior and its source: Upon confirmation of a valid export document with sufficient stock, the export document must be recorded/saved in completed status (StockDocumentStatusEnum.COMPLETED in StockDocumentService#handleConfirmDocument, lines 176–179). Sources:
+
+UC-04 / FR-04 (Hậu điều kiện): “Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.”
+
+UC-04 / FR-04 (Luồng chính bước 5): “Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.”
+
+TS-FR04-01 (Kết quả mong đợi): “Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.”
+
+StockDocumentService.java:176-179 (document.setStatus(StockDocumentStatusEnum.COMPLETED); documentRepository.flush(); return toResponse(document);)
+
+Exact code evidence:
+
+Java
+ 199 |             stockDocumentService.handleConfirmDocument(1L);
+ 200 | 
+ 201 |             ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+ 202 |             verify(transactionRepository).save(captor.capture());
+ 203 |             assertTrue(stock.getQuantityOnHand() < 10);
+ 204 |             assertEquals(InventoryTransactionTypeEnum.EXPORT, captor.getValue().getTransactionType());
+
+
+Concise explanation of why this is an issue: The test ignores the return value of handleConfirmDocument(1L) and never inspects document.getStatus() or documentRepository.flush(), leaving the state transition of the export document from PENDING_CHECK to COMPLETED completely unverified.
+
+Concrete improvement suggestion: Capture the returned StockDocumentDTO.Response and verify the recorded document status (e.g., StockDocumentDTO.Response response = stockDocumentService.handleConfirmDocument(1L);, assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());, and assertEquals(StockDocumentStatusEnum.COMPLETED, response.status());).
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, lines 201–204
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome — consistency of the recorded InventoryTransaction quantities and document/product references with the export detail and inventory change — has no verification beyond transactionType.
+
+Expected behavior and its source: After successful export, cross-checking the document, detail, transaction, and stock must show consistent data where the transaction records the negative stock change (quantityChange = -4, quantityBefore = 10, quantityAfter = 6) for the exported product and document detail. Sources:
+
+UC-04 / FR-04 (Luồng chính bước 5): “Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.”
+
+TS-FR04-05 (Điều kiện & Kết quả mong đợi): “Điều kiện: Sau khi xuất thành công, đối chiếu phiếu, chi tiết, giao dịch và tồn. | Kết quả mong đợi: Các dữ liệu liên quan nhất quán; mức giảm tồn khớp số lượng được xác nhận.”
+
+StockDocumentService.java:159-169
+
+Exact code evidence:
+
+Java
+ 201 |             ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+ 202 |             verify(transactionRepository).save(captor.capture());
+ 203 |             assertTrue(stock.getQuantityOnHand() < 10);
+ 204 |             assertEquals(InventoryTransactionTypeEnum.EXPORT, captor.getValue().getTransactionType());
+
+
+Concise explanation of why this is an issue: Although an InventoryTransaction is captured via ArgumentCaptor, the test only checks getTransactionType() and omits verifying getQuantityChange() (-4), getQuantityBefore() (10), getQuantityAfter() (6), and linkage to p and document.getDetails().get(0), failing to verify data consistency across the document detail, transaction, and inventory.
+
+Concrete improvement suggestion: Assert the captured transaction's quantity and reference fields:
+
+Java
+InventoryTransaction savedTx = captor.getValue();
+assertEquals(InventoryTransactionTypeEnum.EXPORT, savedTx.getTransactionType());
+assertEquals(10, savedTx.getQuantityBefore());
+assertEquals(6, savedTx.getQuantityAfter());
+assertEquals(-4, savedTx.getQuantityChange());
+assertSame(p, savedTx.getProduct());
+assertSame(document.getDetails().get(0), savedTx.getDocumentDetail());
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method function01_utcid02_export_updatesInventoryAndRecordsNegativeChange in StockDocumentServiceTest and evaluates only Assertion Specificity and Assertion Completeness within the supplied context. A label of 0 indicates that no issue was identified from the supplied context and defined scope, and does not constitute proof of universal correctness. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

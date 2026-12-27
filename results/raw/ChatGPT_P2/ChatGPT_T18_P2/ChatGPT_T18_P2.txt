@@ -1,0 +1,197 @@
+RUN: ChatGPT_P2_T18
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3340-df44-83ec-922e-2ef325f19003
+Saved: 2026-12-12T11:44:55.372Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T18
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleConfirmStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-01, TS-FR09-05
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StocktakeRepository.java
+
+Supplied SRS excerpts for UC-09 / FR-09 and Test Specification excerpts TS-FR09-01 / TS-FR09-05.
+
+REVIEW_T18_P2.txt
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+Existing assertions precisely verify the expected difference of 2, the ADJUSTMENT transaction type, and the COMPLETED stocktake status. The captured repository-save interaction also verifies that a transaction save is requested. No existing assertion is demonstrably too broad or weak for the outcome it checks.
+
+	
+
+StocktakeServiceTest.java:117–120; TS-FR09-01; SRS UC-09 / FR-09.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not assert that inventory quantity changes from 10 to 12, as required by the positive-adjustment scenario. It also checks only the in-memory stocktake status and does not verify the repository flush associated with saving the completed stocktake result.
+
+	
+
+StocktakeServiceTest.java:109–120; StocktakeService.java:203, 211–212; SRS UC-09 / FR-09; TS-FR09-01.
+
+C. FINDINGS
+Assertion Specificity
+
+No issue detected within the supplied context and defined scope.
+
+F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.ConfirmCases, method function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment(), lines 109–120.
+
+Separate required outcome with no appropriate verification: The inventory quantity must increase according to the approved actual count.
+
+Expected behavior and its source:
+
+TS-FR09-01: “Chênh lệch được tính đúng; sau xác nhận hợp lệ, tồn tăng theo chính sách điều chỉnh.”
+
+SRS UC-09 / FR-09 postcondition: “lượng tồn cập nhật theo kết quả đã duyệt.”
+
+Exact code evidence:
+
+Java
+Stocktake stocktake = stocktake(12, 10);
+Inventory inventory = inventory(stocktake.getDetails().get(0).getProduct(), 10);
+
+stocktakeService.handleConfirmStocktake(2L);
+
+assertEquals(2, captor.getValue().getQuantityChange());
+assertEquals(InventoryTransactionTypeEnum.ADJUSTMENT, captor.getValue().getTransactionType());
+assertEquals(StocktakeStatusEnum.COMPLETED, stocktake.getStatus());
+
+The test initializes inventory quantity to 10 and the actual stocktake quantity to 12, but does not assert the resulting inventory quantity. The production method performs the corresponding update at StocktakeService.java:203:
+
+Java
+inventory.setQuantityOnHand(actual);
+
+Why this is an issue: Verifying the adjustment transaction's quantity difference establishes that the calculated difference is 2. It does not independently establish that the inventory object's quantity was updated to the approved actual count of 12. This is a separate expected outcome in TS-FR09-01.
+
+Concrete improvement suggestion:
+
+Java
+assertEquals(12, inventory.getQuantityOnHand());
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.ConfirmCases, method function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment(), lines 114–120.
+
+Separate required outcome with no appropriate verification: The completed stocktake result must be saved.
+
+Expected behavior and its source:
+
+SRS UC-09 / FR-09 postcondition: “Kết quả kiểm kê và giao dịch điều chỉnh được lưu”.
+
+SRS UC-09 / FR-09 main flow, step 6: “Lưu kết quả kiểm kê/giao dịch điều chỉnh, cập nhật tồn và thông báo kết quả.”
+
+Exact code evidence:
+
+Java
+stocktakeService.handleConfirmStocktake(2L);
+
+assertEquals(StocktakeStatusEnum.COMPLETED, stocktake.getStatus());
+
+The test does not verify a stocktake repository flush. The production method explicitly requests one after changing the status:
+
+Java
+stocktake.setStatus(StocktakeStatusEnum.COMPLETED);
+stocktakeRepository.flush();
+
+(StocktakeService.java:211–212.)
+
+Why this is an issue: The status assertion establishes only the in-memory state of the supplied Stocktake object. It does not establish that the test execution requested the repository flush associated with saving the completed stocktake result. The mocked repository makes that interaction an appropriate observable outcome for this unit test.
+
+Concrete improvement suggestion:
+
+Java
+verify(stocktakeRepository).flush();
+
+This verifies that a flush was requested; it does not establish that a real database transaction committed or that data was durably persisted.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only dataset test T18, method function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment(), and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test, establish actual database persistence, or confirm transaction commits.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

@@ -1,0 +1,127 @@
+RUN: Gemini_P2_T05
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:39:33.262Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T05
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class ConfirmCreateUpdateSubmitCases), src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 257–266)
+
+Target test method: function01_utcid08_negativeCurrentInventoryIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 110–180)
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR04-03, TS-FR03-05
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used: REVIEW_INPUT_T05.txt (StockDocumentServiceTest.java, StockDocumentService.java, Inventory.java, InventoryTransaction.java, StockDocument.java, StockDocumentDetail.java, Product.java, Supplier.java, InventoryRepository.java, InventoryTransactionRepository.java, StockDocumentRepository.java, StockDocumentStatusEnum.java, StockDocumentTypeEnum.java, ProductStatusEnum.java, SupplierStatusEnum.java, and mapped SRS/Test Specification excerpts)
+   
+REVIEW_T05_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	The existing assertions (assertThrows(IllegalStateException.class, ...) and verify(transactionRepository, never()).save(any())) are sufficiently precise for what they verify: IllegalStateException.class is the exact exception type deliberately thrown on the negative-inventory rejection path in StockDocumentService#handleConfirmDocument (line 140), and never() with any() strictly verifies zero save invocations on transactionRepository. No supplied SRS or Test Specification excerpt mandates a specific exception message for negative current inventory.	StockDocumentServiceTest.java lines 264–265; StockDocumentService.java lines 139–141; UC-03 / FR-03, UC-04 / FR-04, TS-FR04-03, TS-FR03-05
+Assertion Completeness	1	While the test verifies that IllegalStateException is thrown and no InventoryTransaction is saved, it omits assertions for other required non-update outcomes when an error occurs before saving completes: (1) inventory quantity remaining unchanged (-1) and (2) the StockDocument not being left in a partially updated/recorded state (in fact, StockDocumentService#handleConfirmDocument mutates document.setStatus(StockDocumentStatusEnum.RECORDED) at line 130 before throwing at line 140).	StockDocumentServiceTest.java lines 260–266; StockDocumentService.java lines 130, 139–141, 157, 173, 176–177; TS-FR03-05, TS-FR04-03, UC-04 / FR-04
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid08_negativeCurrentInventoryIsRejected, lines 263–265
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome with no appropriate verification — failure to verify that the product's inventory quantity (quantityOnHand) remains unchanged when confirmation is rejected.
+
+Expected behavior and its source: When an error occurs before saving completes or confirmation is rejected due to invalid inventory state, inventory must remain unchanged and must not be left in a partially updated state (TS-FR03-05: "Điều kiện: Lỗi xảy ra trước khi lưu hoàn tất. | Kết quả mong đợi: Không để phiếu/chi tiết/giao dịch/tồn kho ở trạng thái cập nhật một phần."; TS-FR04-03: "Kết quả mong đợi: Từ chối ghi nhận; tồn không đổi; có thông báo không đủ hàng.").
+
+Exact code evidence:
+
+Java
+ 263 |             when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory(p, -1)));
+ 264 |             assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+ 265 |             verify(transactionRepository, never()).save(any());
+
+
+Concise explanation of why this is an issue: The Inventory fixture with quantityOnHand = -1 is created inline in the stubbing call on line 263 and never inspected after handleConfirmDocument(1L) throws IllegalStateException. Although transactionRepository.save(...) is verified as never called, the test does not verify that inventory.getQuantityOnHand() remained -1 (and that inventoryRepository was not saved/modified), leaving the tồn kho / tồn không đổi obligation unverified.
+
+Concrete improvement suggestion: Retain a reference to the stubbed Inventory instance and verify its in-memory quantity remains -1 (and no repository save occurs) after the exception:
+
+Java
+Inventory currentInventory = inventory(p, -1);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(currentInventory));
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+assertEquals(-1, currentInventory.getQuantityOnHand());
+verify(transactionRepository, never()).save(any());
+verify(inventoryRepository, never()).save(any());
+
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid08_negativeCurrentInventoryIsRejected, lines 261–265
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome with no appropriate verification — failure to verify that the StockDocument is not recorded or left in a partially updated state when an error occurs before saving completes.
+
+Expected behavior and its source: An error occurring before saving completes must not leave the document in a partially updated state, and invalid confirmation must not record the document (TS-FR03-05: "Điều kiện: Lỗi xảy ra trước khi lưu hoàn tất. | Kết quả mong đợi: Không để phiếu/chi tiết/giao dịch/tồn kho ở trạng thái cập nhật một phần."; UC-04 / FR-04, Luồng thay thế: "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."; TS-FR04-03: "Từ chối ghi nhận").
+
+Exact code evidence:
+
+Java
+ 261 |             StockDocument document = pendingDocument(StockDocumentTypeEnum.IMPORT, SupplierStatusEnum.ACTIVE, p);
+ 262 |             stubPendingDocument(document);
+ 263 |             when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory(p, -1)));
+ 264 |             assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+ 265 |             verify(transactionRepository, never()).save(any());
+
+
+In StockDocumentService.java:
+
+Java
+ 130 |         document.setStatus(StockDocumentStatusEnum.RECORDED);
+ ...
+ 139 |             if (before < 0) {
+ 140 |                 throw new IllegalStateException("Invalid inventory quantity for product: " + productId);
+ 141 |             }
+
+
+Concise explanation of why this is an issue: pendingDocument(...) initializes document.status to StockDocumentStatusEnum.PENDING_CHECK (line 128), but handleConfirmDocument mutates document.setStatus(StockDocumentStatusEnum.RECORDED) at line 130 before validating before < 0 at line 139. In this Mockito unit test (without a Spring @Transactional proxy), document.getStatus() is left in the intermediate RECORDED state after IllegalStateException is thrown. Because the test never checks document.getStatus() or documentRepository / lowStockAlertService interactions, it fails to verify that the document (phiếu) was neither recorded nor left in a partially updated state.
+
+Concrete improvement suggestion: Assert that document.getStatus() remains StockDocumentStatusEnum.PENDING_CHECK and verify that document persistence/completion side effects do not occur (noting that mock/in-memory checks verify service-level behavior in a unit test rather than database transaction rollback):
+
+Java
+assertEquals(StockDocumentStatusEnum.PENDING_CHECK, document.getStatus());
+verify(documentRepository, never()).flush();
+verify(documentRepository, never()).save(any());
+verifyNoInteractions(lowStockAlertService);
+```[cite: 1]
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+- **Partial requirement mapping for negative current inventory on import**:
+  - What is unclear, missing, or conflicting: The requirement mapping status is `Partial`. Neither `UC-03` / `FR-03` nor `UC-04` / `FR-04`, nor any supplied Test Specification row (`TS-FR04-03`, `TS-FR03-05`), explicitly specifies a test condition or domain-specific error message/exception type for a negative current inventory value (`quantityOnHand < 0`) when confirming an `IMPORT` document (`TS-FR04-03` addresses exporting more than available stock, and `TS-FR03-05` addresses a general error before saving completes).
+  - Which category is affected: Limits **Assertion Specificity** (relying on the production rejection path in `StockDocumentService#handleConfirmDocument` line 140 per Review Rule 15 rather than an SRS-mandated message/exception subtype) and bounds **Assertion Completeness** to the general non-partial-update and rejection obligations in `TS-FR03-05`, `TS-FR04-03`, and `UC-04` / `FR-04`.
+  - Why it prevents a defensible decision: Without an explicit SRS rule or Test Specification entry for negative current inventory on import, a reviewer cannot require a specific exception message or additional scenario-specific side effects beyond those established by `TS-FR03-05`, `TS-FR04-03`, `UC-04` / `FR-04`, and the production code's `IllegalStateException`.
+  - Which exact source or clarification would resolve it: The specific Test Specification entry for `Function01 · UTCID08` (e.g., from `Lab2_Final.xlsx` or an explicit business rule in `UC-03` / `FR-03`) defining the expected rejection behavior and message when `quantityOnHand < 0`.
+- **Unit-test boundary for transactional atomicity (`TS-FR03-05`)**:
+  - What is unclear, missing, or conflicting: `TS-FR03-05` requires that an error occurring before saving completes does not leave the document, details, transactions, or inventory in a partially updated state (`"Không để phiếu/chi tiết/giao dịch/tồn kho ở trạng thái cập nhật một phần"`). Because `StockDocumentServiceTest` uses Mockito mocks without a Spring `@Transactional` container or database, database-level `@Transactional` rollback cannot be observed.
+  - Which category is affected: **Assertion Completeness** (restricts verification to in-memory entity state and collaborator mock interactions).
+  - Why it prevents a defensible decision: Actual database transaction rollback on `RuntimeException` cannot be proven in an isolated Mockito unit test.
+  - Which exact source or clarification would resolve it: A Spring-managed integration test with a real database and transaction manager verifying rollback when `IllegalStateException` is thrown.[cite: 1]
+
+E. SCOPE STATEMENT
+This review covers only the single target unit-test method `StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid08_negativeCurrentInventoryIsRejected` (`src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java`, lines 257–266) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. Assigning label `0` to Assertion Specificity means no issue was identified from the supplied context within the defined scope and is not proof of universal correctness. This is a static source-code review only and does not validate production behavior by executing the test.[cite: 1]
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=1

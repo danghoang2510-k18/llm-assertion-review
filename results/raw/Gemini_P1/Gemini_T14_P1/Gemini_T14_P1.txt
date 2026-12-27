@@ -1,0 +1,105 @@
+RUN: Gemini_P1_T14
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T10:05:52.986Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T14
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class ConfirmCreateUpdateSubmitCases) in src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 437–444)
+
+Target test method: function18_utcid09_duplicateProductRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument (lines 56–72, delegating validation to applyDraftData at lines 253–314)
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+Supplied SRS (UC-03 / FR-03, UC-04 / FR-04) and Test Specification (TS-FR03-03) excerpts
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 442 uses assertThrows(Exception.class, ...), which is overly broad and would also pass on unrelated exceptions (such as NullPointerException or other validation exception types) instead of verifying the specific IllegalArgumentException deliberately thrown for duplicate product lines.	StockDocumentServiceTest.java line 442; StockDocumentService.java lines 68, 289–291; UC-03 / FR-03, UC-04 / FR-04, TS-FR03-03
+Assertion Completeness	0	Within handleCreateDocument's responsibility (creating and saving a DRAFT document), both expected negative outcomes—rejecting the invalid duplicate-product request and not saving the document—are verified via assertThrows(...) (line 442) and verify(documentRepository, never()).saveAndFlush(any()) (line 443). Inventory and transaction updates (TS-FR03-03) belong to handleConfirmDocument (lines 111–180), not handleCreateDocument.	StockDocumentServiceTest.java lines 442–443; StockDocumentService.java lines 56–72, 111–180, 289–291; UC-03 / FR-03, UC-04 / FR-04, TS-FR03-03
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid09_duplicateProductRejected, line 442
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2))))); is too broad to distinguish the intended duplicate-product rejection from unrelated exceptions.
+
+Expected behavior and its source:
+
+SRS UC-03 / FR-03 (Luồng thay thế & Ràng buộc nghiệp vụ): "Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa." and "Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống."
+
+SRS UC-04 / FR-04 (Tiêu chí kiểm thử & Luồng thay thế): "không ghi nhận nếu dữ liệu không hợp lệ hoặc thiếu tồn." and "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."
+
+Test Specification TS-FR03-03: "Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn." (Partial mapping covering general product-line validity).
+
+Production rejection contract (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 68 and 289–291): handleCreateDocument invokes applyDraftData, which explicitly rejects duplicate productId entries by throwing IllegalArgumentException.
+
+Exact code evidence:
+
+Test (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 442–443):
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+verify(documentRepository, never()).saveAndFlush(any());
+
+
+Production (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 289–291):
+
+Java
+if (!productIds.add(request.productId())) {
+    throw new IllegalArgumentException("Duplicate product in document: " + request.productId());
+}
+
+
+Concise explanation of why this is an issue: Exception.class matches any checked or unchecked exception, so the assertion would still pass if handleCreateDocument failed due to an unexpected runtime defect (such as NullPointerException) or a different validation exception (IdInvalidException, IllegalStateException, AlreadyExistsException) rather than the duplicate-product validation rule.
+
+Concrete improvement suggestion: Narrow the expected exception type in assertThrows on line 442 from Exception.class to IllegalArgumentException.class:
+
+Java
+assertThrows(IllegalArgumentException.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid09_duplicateProductRejected (lines 437–444) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. Assigning label 0 to a category indicates only that no issue was identified from the supplied context and within the defined review scope; it is not proof that the test is universally correct. This review is based solely on static inspection of the supplied artifacts and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

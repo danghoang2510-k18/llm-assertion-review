@@ -1,0 +1,178 @@
+RUN: ChatGPT_P1_T23
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3782-652c-83ec-a731-5056a39d9529
+Saved: 2026-12-12T12:02:33.220Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T23
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function26_utcid02_createsOneDetailPerProductWithOwnDifference
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleCreateStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-01, TS-FR09-02
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StocktakeDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StocktakeStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The existing assertions use exact equality to check the number of returned details, each product code, and each product's calculated difference. These checks precisely distinguish the expected positive and negative differences for the two products.
+
+	
+
+UC-09 requires calculating the difference between actual and system quantities. TS-FR09-01 and TS-FR09-02 specify correct difference calculation for actual quantities respectively greater than and smaller than system quantities. Test lines 512–516 verify 2 and -4 explicitly. 
+REVIEW_T23_P1.txt
+ 
+REVIEW_T23_P1.txt
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies detail count, product identity, and differences, but does not verify the returned system quantities or actual counted quantities. UC-09 explicitly includes presenting system stock and counted quantities for user confirmation. These are separate fields in the returned response and are not covered by the existing assertions.
+
+	
+
+SRS UC-09, main flow steps 3–6: “Hiển thị tồn hệ thống, số đếm và chênh lệch để người dùng xác nhận.” StocktakeDTO.DetailResponse exposes quantitySystem and quantityActual separately. Test lines 512–516 do not assert either field. 
+REVIEW_T23_P1.txt
+ 
+REVIEW_T23_P1.txt
+ 
+REVIEW_T23_P1.txt
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.AdditionalCases, method function26_utcid02_createsOneDetailPerProductWithOwnDifference(), lines 512–516.
+
+Existing assertion/verification or missing outcome: The test does not assert the quantitySystem() and quantityActual() values of either returned detail.
+
+Expected behavior and its source:
+
+SRS UC-09, main flow steps 3–6, requires the system to present system stock, counted quantity, and difference for user confirmation.
+
+TS-FR09-01 and TS-FR09-02 require correct difference calculation for the greater-than and smaller-than scenarios.
+
+StocktakeDTO.DetailResponse includes separate quantitySystem, quantityActual, and quantityDifference fields.
+
+Exact code evidence:
+
+Existing assertions:
+
+Java
+assertEquals(2, response.details().size());
+assertEquals("SP-A", response.details().get(0).productCode());
+assertEquals(2, response.details().get(0).quantityDifference());
+assertEquals("SP-B", response.details().get(1).productCode());
+assertEquals(-4, response.details().get(1).quantityDifference());
+
+Test inputs and inventory quantities:
+
+Java
+when(inventoryRepository.findWithProductByProductId(1L))
+    .thenReturn(Optional.of(inventory(spA, 10)));
+when(inventoryRepository.findWithProductByProductId(2L))
+    .thenReturn(Optional.of(inventory(spB, 4)));
+
+// Actual counted quantities: 12 and 0
+new StocktakeDTO.DetailRequest(1L, 12, null),
+new StocktakeDTO.DetailRequest(2L, 0, null)
+
+The production toResponse method maps quantitySystem and quantityActual into separate response fields.
+
+REVIEW_T23_P1.txt
+ 
+REVIEW_T23_P1.txt
+
+Why this is an issue: The existing assertions establish that two product details are returned, associate the expected product codes with their calculated differences, and check both positive and negative differences. However, they do not establish that the response independently contains the correct system quantities (10, 4) and actual counted quantities (12, 0). Those values are part of the information UC-09 requires to be presented for confirmation. Correct differences alone do not verify both separate response fields.
+
+Concrete improvement suggestion: Add assertions for the two separately required response values on each detail:
+
+Java
+assertEquals(10, response.details().get(0).quantitySystem());
+assertEquals(12, response.details().get(0).quantityActual());
+
+assertEquals(4, response.details().get(1).quantitySystem());
+assertEquals(0, response.details().get(1).quantityActual());
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The mapping is marked Partial because inventory adjustment occurs after confirmation, whereas handleCreateStocktake creates a DRAFT stocktake. The confirmation and adjustment obligations are outside this target method's responsibility and are not treated as missing assertions in this test.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function26_utcid02_createsOneDetailPerProductWithOwnDifference(), and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified for that category from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

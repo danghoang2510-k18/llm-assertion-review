@@ -1,0 +1,68 @@
+RUN: Gemini_P2_T17
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T11:23:45.863Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T17
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 629–640)
+
+Target test method: function22_utcid03_invalidStatusThrowsException
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCancelDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): (none)
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): No direct mapping
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–58, 550–569, 629–640, 721)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 44–55, 182–193, 242–245)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Supplied SRS excerpts (UC-03 / FR-03, UC-04 / FR-04) and Test Specification mapping ((none))
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	U	Mapping status is No direct mapping and no Test Specification row is supplied ((none)). The supplied SRS excerpts (UC-03 / FR-03, UC-04 / FR-04) cover only creating and recording import/export documents and do not define cancellation rules, disallowed statuses, or expected rejection behavior for handleCancelDocument. Without an authoritative requirement for this scenario, it cannot be defensibly determined whether assertThrows(IllegalStateException.class, ...), the message "This document cannot be cancelled", and assertEquals(StockDocumentStatusEnum.COMPLETED, mockDocument.getStatus()) verify the required contract rather than merely mirroring the current implementation.	Requirement mapping (No direct mapping); SRS UC-03 / FR-03 ("Lập phiếu nhập kho") and UC-04 / FR-04 ("Lập phiếu xuất kho"); Test Specification (none); StockDocumentServiceTest.java lines 631–640; StockDocumentService.java lines 183–193.
+Assertion Completeness	U	Because no SRS requirement or Test Specification row defines the expected business behavior or postconditions for rejecting cancellation of a COMPLETED document (No direct mapping, Test Specification (none)), the reviewer cannot defensibly determine whether any separate required outcomes or negative side-effect checks (such as verifying no repository write interactions or unchanged inventory/transaction state) are missing.	Requirement mapping (No direct mapping); SRS UC-03 / FR-03 and UC-04 / FR-04; Test Specification (none); StockDocumentServiceTest.java lines 631–640; StockDocumentService.java lines 183–193.
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+Unmapped document cancellation requirement and missing Test Specification entry (Function22 / UTCID03)
+
+What is unclear, missing, or conflicting: The requirement mapping is marked No direct mapping, the Primary Test Specification ID is (none), and no additional acceptance criteria or method contract are supplied. The supplied SRS excerpts (UC-03: Lập phiếu nhập kho / FR-03 and UC-04: Lập phiếu xuất kho / FR-04) specify only creating, validating, and recording import/export stock documents and updating inventory; neither defines document cancellation (handleCancelDocument), which document statuses (DRAFT, PENDING_CHECK, RECORDED, COMPLETED, CANCELLED) may or may not be cancelled, or what error/rejection behavior applies when cancelling a COMPLETED (or RECORDED) document. In addition, the test @DisplayName("Function22 · UTCID03 – Hủy phiếu COMPLETED/RECORDED") references Function22 · UTCID03, but no corresponding Test Specification row is included in the input package.
+
+Which category is affected: Both Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: Production code (StockDocumentService#handleCancelDocument, lines 183–193) and test annotations (@DisplayName, line 630) cannot independently establish expected business requirements. Without an authoritative specification for document cancellation, it cannot be verified whether IllegalStateException with "This document cannot be cancelled" and unchanged StockDocumentStatusEnum.COMPLETED status are the required outcomes (Assertion Specificity), nor whether additional postconditions or negative side-effect assertions are required (Assertion Completeness).
+
+Which exact source or clarification would resolve it: The SRS Use Case / Functional Requirement defining stock document cancellation rules (Function22 / cancellation lifecycle rules) and the mapped Test Specification row (Function22 / UTCID03) specifying exact preconditions, disallowed statuses, expected exception/error response, and required postconditions.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest#function22_utcid03_invalidStatusThrowsException (lines 629–640) and the two assertion-quality dimensions: Assertion Specificity and Assertion Completeness. A label of 0 means no issue was identified from the supplied context and within the defined scope and is not proof of universal correctness, whereas U indicates abstention due to insufficient authoritative requirement evidence. This review is a static source-code review only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=U; Completeness=U

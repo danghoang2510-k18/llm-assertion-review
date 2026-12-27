@@ -1,0 +1,144 @@
+RUN: ChatGPT_P2_T04
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d15d9-2640-83ec-bff3-af508601c802
+Saved: 2026-12-12T09:40:18.678Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T04
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) is too broad to distinguish the intended missing-inventory rejection from unrelated exceptions. The production method deliberately throws IdInvalidException for this condition, so the test can check that specific type.
+
+	
+
+Test method, line 253; StockDocumentService#handleConfirmDocument, lines 124–125; IdInvalidException definition. TS-FR03-03 describes rejection for a reference to a non-existent object.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+The test checks that confirmation is rejected and separately verifies that no transaction is saved. Because the inventory lookup returns Optional.empty(), there is no Inventory instance in this scenario whose quantity could be changed. The production flow throws during lookup, before the inventory-update and transaction-save steps.
+
+	
+
+Test method, lines 252–254; TS-FR03-03 expected result: “Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.” UC-04 / FR-04 also requires no recording for invalid data or insufficient stock.
+
+REVIEW_T04_P2.txt
+C. FINDINGS
+F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, line 253.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+- Expected behavior and its source: TS-FR03-03 specifies rejection when a referenced object does not exist. The target scenario supplies no inventory record for the document's product. The production method identifies this condition through the following deliberate exception path:
+
+Java
+Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+    .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+
+Source: src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 124–125.
+
+Exact code evidence: The test accepts any Exception, while the production missing-inventory branch throws IdInvalidException. The supplied definition confirms that IdInvalidException extends RuntimeException.
+
+Why this is an issue: Exception.class would also accept unrelated failures, such as an unexpected NullPointerException. Consequently, the existing assertion does not precisely establish that the intended missing-inventory rejection occurred.
+
+Concrete improvement suggestion:
+
+Java
+assertThrows(IdInvalidException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L));
+
+This narrows the assertion to the exception deliberately thrown on the supplied missing-inventory path.
+
+Assertion Completeness: No issue detected within the supplied context and defined scope.
+
+REVIEW_T04_P2.txt
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct. This review is based on the supplied source code and requirements and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=0

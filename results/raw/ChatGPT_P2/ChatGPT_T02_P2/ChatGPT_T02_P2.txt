@@ -1,0 +1,250 @@
+RUN: ChatGPT_P2_T02
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d143d-f8f8-83ec-b4fb-439138e03848
+Saved: 2026-12-12T09:32:24.888Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T02
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid02_export_updatesInventoryAndRecordsNegativeChange
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument — src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+SRS Use Case / Functional Requirement ID(s): UC-04, FR-04
+
+Test Specification ID(s): TS-FR04-01, TS-FR04-05
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+Supplied UC-04 / FR-04 and TS-FR04-01 / TS-FR04-05 excerpts in the Input Package.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+The inventory assertion checks only that the quantity becomes less than 10. It does not establish that the quantity decreases by exactly the exported amount of 4, leaving 6. Incorrect reductions would also pass.
+
+	
+
+Test method, line 203: assertTrue(stock.getQuantityOnHand() < 10); SRS UC-04 / FR-04 requires inventory to decrease correctly by the confirmed export quantity. TS-FR04-01 explicitly requires the decrease to equal the exported quantity.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies that a transaction save is invoked and that its type is EXPORT, but does not verify the transaction's quantitative consistency with the exported detail and inventory. It also does not verify the required document-recording outcome.
+
+	
+
+Test method, lines 199–204. TS-FR04-05 requires checking consistency among the document, detail, transaction, and inventory. SRS UC-04 / FR-04 and TS-FR04-01 require the export document to be recorded.
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, line 203.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertTrue(stock.getQuantityOnHand() < 10);
+
+Expected behavior and its source:
+
+SRS UC-04 / FR-04: “tồn kho được giảm đúng theo số lượng xuất đã xác nhận.”
+
+TS-FR04-01: “Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.”
+
+The test initializes the inventory quantity to 10 and sets the export detail quantity to 4. The expected resulting quantity for this scenario is therefore 6.
+
+Exact code evidence:
+
+Java
+document.getDetails().get(0).setQuantity(4);
+Inventory stock = inventory(p, 10);
+...
+assertTrue(stock.getQuantityOnHand() < 10);
+
+Concise explanation of why this is an issue:
+
+The assertion accepts any resulting inventory quantity below 10. For example, quantities of 9, 5, or 0 would pass even though they do not represent the required decrease of exactly 4. The existing assertion therefore does not distinguish the specified correct outcome from meaningful incorrect inventory updates.
+
+Concrete improvement suggestion:
+
+Replace the broad comparison with an exact expected-value assertion:
+
+Java
+assertEquals(6, stock.getQuantityOnHand());
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, lines 201–204.
+
+Separate required outcome with no appropriate verification:
+
+The test does not verify that the saved inventory transaction's quantity fields are consistent with the exported detail and the inventory change.
+
+Expected behavior and its source:
+
+TS-FR04-05: “Các dữ liệu liên quan nhất quán; mức giảm tồn khớp số lượng được xác nhận.”
+
+SRS UC-04 / FR-04 requires the inventory reduction to match the confirmed export quantity.
+
+For this supplied scenario, the production method constructs the transaction using the inventory quantity before and after the change and the signed change amount. The relevant scenario values are before 10, after 6, and change -4.
+
+Exact code evidence:
+
+Java
+ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+verify(transactionRepository).save(captor.capture());
+assertTrue(stock.getQuantityOnHand() < 10);
+assertEquals(InventoryTransactionTypeEnum.EXPORT, captor.getValue().getTransactionType());
+
+The production method constructs these fields:
+
+Java
+transaction.setQuantityBefore(before);
+transaction.setQuantityAfter(after);
+transaction.setQuantityChange(change);
+
+Concise explanation of why this is an issue:
+
+The Mockito verification establishes that transactionRepository.save(...) was invoked and captures the submitted transaction. The assertion establishes that its type is EXPORT. Neither check establishes that the transaction records the correct before, after, and change quantities. Consequently, an inconsistent transaction record could pass despite the expected consistency between the transaction and inventory.
+
+Concrete improvement suggestion:
+
+Assert the captured transaction's quantitative fields for this scenario:
+
+Java
+InventoryTransaction transaction = captor.getValue();
+assertEquals(10, transaction.getQuantityBefore());
+assertEquals(6, transaction.getQuantityAfter());
+assertEquals(-4, transaction.getQuantityChange());
+
+Where required by the consistency condition, also verify that the captured transaction references the expected product and document detail.
+
+F3
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, lines 199–204.
+
+Separate required outcome with no appropriate verification:
+
+The test does not verify that the export document reaches its required recorded outcome.
+
+Expected behavior and its source:
+
+SRS UC-04 / FR-04 postcondition: “Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.”
+
+TS-FR04-01: “Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất.”
+
+TS-FR04-05 also requires checking consistency involving the document and its detail.
+
+Exact code evidence:
+
+Java
+stubPendingDocument(document);
+...
+stockDocumentService.handleConfirmDocument(1L);
+...
+verify(transactionRepository).save(captor.capture());
+assertTrue(stock.getQuantityOnHand() < 10);
+assertEquals(InventoryTransactionTypeEnum.EXPORT, captor.getValue().getTransactionType());
+
+The test does not assert the document's resulting state or verify the document repository's flush invocation.
+
+Concise explanation of why this is an issue:
+
+The target method is responsible for confirming the document, and the supplied expected behavior explicitly requires that the export document be recorded. The test checks inventory and a transaction interaction but does not verify the document-recording outcome. The production method updates the document status and calls documentRepository.flush(), but those outcomes are not checked by this test.
+
+Concrete improvement suggestion:
+
+Add an assertion on the document's final state using an authoritative mapping of the specification's recorded outcome to the appropriate status. Where the test uses the mocked repository interaction as a service-level proxy for the flush operation, also verify documentRepository.flush() was invoked. Such a mock verification would establish only that the method was called, not that a database transaction durably committed.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid02_export_updatesInventoryAndRecordsNegativeChange, and only the two assertion-quality dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness. This review is based on the supplied source code and requirements and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

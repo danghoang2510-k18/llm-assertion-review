@@ -1,0 +1,106 @@
+RUN: Gemini_P1_T04
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:34:42.704Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T04
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 247–255)
+
+Target test method: function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 253 uses assertThrows(Exception.class, ...), which is overly broad and would pass on unrelated exceptions (such as NullPointerException or IllegalStateException) instead of verifying the specific IdInvalidException thrown when an Inventory record is missing.	StockDocumentServiceTest.java line 253; StockDocumentService.java lines 124–125 (IdInvalidException); TS-FR03-03 ("Từ chối ghi nhận"); UC-04 / FR-04 Luồng thay thế ("thông báo lỗi và không ghi nhận phiếu").
+Assertion Completeness	0	Within the supplied requirements and method responsibility for a missing-inventory rejection scenario, the test verifies both the rejection of confirmation (assertThrows(...)) and that no InventoryTransaction is created (verify(transactionRepository, never()).save(any())), while no Inventory entity exists to mutate (Optional.empty()).	StockDocumentServiceTest.java lines 250–254; StockDocumentService.java lines 121–128, 169; TS-FR03-03 ("Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn"); UC-04 / FR-04 Luồng thay thế.
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, nested class ConfirmCreateUpdateSubmitCases, method function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, line 253
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L)); checks only for the root Exception type rather than the specific exception type thrown for a missing Inventory record.
+
+Expected behavior and its source: Document confirmation must be rejected when a referenced object (Inventory for product 1L) is missing (TS-FR03-03: "Điều kiện: Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại. | Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn."; UC-03 / FR-03 Luồng thay thế: "Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa."; UC-04 / FR-04 Luồng thay thế: "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."). On this rejection path, StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 124–125) deliberately throws IdInvalidException.
+
+Exact code evidence:
+
+Target test (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 252–253):
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.empty());
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+
+Production method (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 124–125):
+
+Java
+Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+    .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+
+
+Concise explanation of why this is an issue: Exception.class is too broad to distinguish the intended missing-inventory rejection (IdInvalidException) from unrelated runtime defects (such as an unexpected NullPointerException or an IllegalStateException caused by an unintended status or validation error).
+
+Concrete improvement suggestion: Narrow the expected exception type in assertThrows to IdInvalidException.class (already imported at line 24 of StockDocumentServiceTest.java):
+
+Java
+assertThrows(IdInvalidException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 247–255) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates only that no issue was identified from the supplied context within the defined scope and is not proof of universal test correctness. This is a static source-code review only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

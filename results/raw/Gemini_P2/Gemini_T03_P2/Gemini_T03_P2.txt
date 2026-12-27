@@ -1,0 +1,180 @@
+RUN: Gemini_P2_T03
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:32:56.692Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T03
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 207–218)
+
+Target test method: function01_utcid03_exportExactlyAllStockLeavesZero
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04, FR-04
+
+Test Specification ID(s): TS-FR04-02
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	assertTrue(stock.getQuantityOnHand() >= 0) only checks non-negativity and passes for any positive quantity (including unchanged stock 10), rather than verifying the exact required remaining stock of 0 after exporting 10 of 10 units.	StockDocumentServiceTest.java (lines 212–217); TS-FR04-02 ("tồn còn 0"); UC-04 / FR-04 ("lượng tồn được giảm đúng theo số lượng xuất đã xác nhận").
+Assertion Completeness	1	Beyond the inventory quantity check, the test verifies neither the acceptance/completion state of the export document (COMPLETED status / returned StockDocumentDTO.Response) nor the recording of the export InventoryTransaction via transactionRepository.save(...).	StockDocumentServiceTest.java (lines 216–218); StockDocumentService.java (lines 159–179); UC-04 / FR-04 (Hậu điều kiện, Luồng chính (bước 3–5), Ràng buộc nghiệp vụ); TS-FR04-02.
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid03_exportExactlyAllStockLeavesZero, line 217
+
+Existing assertion/verification that is too weak: assertTrue(stock.getQuantityOnHand() >= 0);
+
+Expected behavior and its source:
+
+TS-FR04-02: "Điều kiện: Xuất số lượng bằng tồn khả dụng. | Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0."
+
+UC-04 / FR-04 (Hậu điều kiện): "Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận."
+
+Exporting 10 units when quantityOnHand is 10 must leave quantityOnHand equal to 0.
+
+Exact code evidence:
+
+Java
+ 212 |             document.getDetails().get(0).setQuantity(10);
+ 213 |             Inventory stock = inventory(p, 10);
+ 214 |             stubPendingDocument(document);
+ 215 |             when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+
+
+Concise explanation of why this is an issue: Checking stock.getQuantityOnHand() >= 0 is too broad to verify that the full available stock was deducted; the assertion would still pass if quantityOnHand remained 10 or was decremented to any other non-negative number.
+
+Concrete improvement suggestion: Replace line 217 with an exact equality assertion:
+
+Java
+assertEquals(0, stock.getQuantityOnHand());
+
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid03_exportExactlyAllStockLeavesZero, lines 216–218
+
+Separate required outcome with no appropriate verification: Acceptance and completion of the export stock document (StockDocumentStatusEnum.COMPLETED on the document and returned StockDocumentDTO.Response, plus documentRepository.flush()).
+
+Expected behavior and its source:
+
+UC-04 / FR-04 (Hậu điều kiện): "Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận."
+
+UC-04 / FR-04 (Luồng chính (bước 3–5)): "Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công."
+
+TS-FR04-02: "Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0."
+
+In StockDocumentService#handleConfirmDocument (lines 176–179), confirming the document sets document.setStatus(StockDocumentStatusEnum.COMPLETED), calls documentRepository.flush(), and returns toResponse(document) with status == StockDocumentStatusEnum.COMPLETED.
+
+Exact code evidence:
+
+Java
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+ 218 |         }
+
+
+Concise explanation of why this is an issue: The test discards the StockDocumentDTO.Response returned by handleConfirmDocument(1L) and makes no assertion on document.getStatus() or documentRepository.flush(), leaving the export document's confirmation status completely unverified.
+
+Concrete improvement suggestion: Capture the returned StockDocumentDTO.Response and assert the completed document status and repository flush interaction:
+
+Java
+StockDocumentDTO.Response response = stockDocumentService.handleConfirmDocument(1L);
+assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());
+assertEquals(StockDocumentStatusEnum.COMPLETED, response.status());
+verify(documentRepository).flush();
+
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid03_exportExactlyAllStockLeavesZero, lines 216–218
+
+Separate required outcome with no appropriate verification: Recording the export InventoryTransaction via transactionRepository.save(...).
+
+Expected behavior and its source:
+
+UC-04 / FR-04 (Luồng chính (bước 3–5)): "Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công."
+
+UC-04 / FR-04 (Ràng buộc nghiệp vụ): "Không cho xuất vượt tồn khả dụng theo quy tắc nghiệp vụ; tồn kho phải được cập nhật sau khi giao dịch được ghi nhận."
+
+TS-FR04-02: "Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0."
+
+In StockDocumentService#handleConfirmDocument (lines 159–169), confirming an export document builds an InventoryTransaction (transactionType = InventoryTransactionTypeEnum.EXPORT, quantityBefore = 10, quantityAfter = 0, quantityChange = -10) and passes it to transactionRepository.save(transaction).
+
+Exact code evidence:
+
+Java
+ 216 |             stockDocumentService.handleConfirmDocument(1L);
+ 217 |             assertTrue(stock.getQuantityOnHand() >= 0);
+ 218 |         }
+
+
+Concise explanation of why this is an issue: Because transactionRepository is never verified, the test would still pass if handleConfirmDocument omitted saving the export transaction or recorded incorrect quantityBefore, quantityAfter, quantityChange, or transactionType values. (Verifying transactionRepository.save(...) checks the service interaction and transaction payload in this unit test, not durable database persistence.)
+
+Concrete improvement suggestion: Capture and assert the saved InventoryTransaction via ArgumentCaptor:
+
+Java
+ArgumentCaptor<InventoryTransaction> txCaptor = ArgumentCaptor.forClass(InventoryTransaction.class);
+verify(transactionRepository).save(txCaptor.capture());
+InventoryTransaction savedTx = txCaptor.getValue();
+assertEquals(InventoryTransactionTypeEnum.EXPORT, savedTx.getTransactionType());
+assertEquals(10, savedTx.getQuantityBefore());
+assertEquals(0, savedTx.getQuantityAfter());
+assertEquals(-10, savedTx.getQuantityChange());
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest#function01_utcid03_exportExactlyAllStockLeavesZero and evaluates only Assertion Specificity and Assertion Completeness against the supplied SRS, Test Specification, and source context. Assigning label 0 in either category indicates only that no issue was identified from the supplied context within the defined scope and is not proof of universal correctness. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

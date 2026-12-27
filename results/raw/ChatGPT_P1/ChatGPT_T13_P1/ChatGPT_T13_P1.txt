@@ -1,0 +1,118 @@
+RUN: ChatGPT_P1_T13
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d2d5a-9900-83ec-a7c8-69e32a2e27dc
+Saved: 2026-12-12T11:20:15.426Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T13
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function18_utcid08_rejectsMissingOrInactiveProduct
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Supplied repository and related entity excerpts used to establish the target method's responsibility.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+Both rejection assertions specify exception classes matching the deliberate exception types on the corresponding production-code paths. IdInvalidException.class distinguishes a missing product, while IllegalStateException.class distinguishes an inactive product. Neither assertion uses an excessively broad exception type.
+
+	
+
+Test lines 430 and 433; StockDocumentService.java, applyDraftData, lines 293–298. UC-04 alternative flow requires invalid export data to be rejected.
+
+
+
+
+Assertion Completeness
+
+	
+
+0
+
+	
+
+The test checks rejection for both missing and inactive products and verifies that documentRepository.saveAndFlush(any()) is never invoked. This covers the relevant rejection and no-document-save outcomes within handleCreateDocument. Inventory updates and transaction creation belong to the later confirmation flow, not this target method.
+
+	
+
+Test lines 429–434; UC-04 alternative flow: invalid data must result in an error and no document recording. StockDocumentService.java, lines 68–72 and handleConfirmDocument, lines 111–180.
+
+C. FINDINGS
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The mapping is explicitly Partial because TS-FR03-03 describes missing supplier/product or nonexistent references in an import-document context, whereas this test uses an EXPORT document. The export-specific UC-04 alternative flow nevertheless provides the relevant general expected behavior: invalid document data must be rejected and the document must not be recorded. This supports assessing the rejection and no-save checks without treating TS-FR03-03 as a direct export-specific requirement.
+
+The absence of transaction creation and inventory-change verifications does not create a completeness issue for this method: handleCreateDocument validates draft data and saves the document, while transaction creation and inventory updates occur in handleConfirmDocument.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function18_utcid08_rejectsMissingOrInactiveProduct, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This is a source-code review only. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=0

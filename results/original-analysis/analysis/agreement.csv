@@ -1,0 +1,9 @@
+pair,prompt,crit,percent_agreement,cohen_kappa_3class
+ChatGPT vs Gemini,P1,S,0.84,0.723
+ChatGPT vs Gemini,P2,S,0.8,0.66
+ChatGPT P1 vs P2,-,S,0.92,0.871
+Gemini P1 vs P2,-,S,0.96,0.922
+ChatGPT vs Gemini,P1,C,0.84,0.733
+ChatGPT vs Gemini,P2,C,0.76,0.595
+ChatGPT P1 vs P2,-,C,0.88,0.779
+Gemini P1 vs P2,-,C,0.84,0.746

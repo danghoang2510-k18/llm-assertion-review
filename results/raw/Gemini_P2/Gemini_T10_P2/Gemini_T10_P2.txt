@@ -1,0 +1,184 @@
+RUN: Gemini_P2_T10
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:55:26.907Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T10
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 353–367)
+
+Target test method: function18_utcid01_importCreatesDraftWithSupplierAndDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument (lines 56–72)
+
+SRS Use Case / Functional Requirement ID(s): UC-03: Lập phiếu nhập kho, FR-03
+
+Test Specification ID(s): TS-FR03-01
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–107, 353–367, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 56–72, 111–180, 253–314, 348–369)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+   
+REVIEW_T10_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	All five existing assertions use exact assertEquals checks ("DOC-1", StockDocumentStatusEnum.DRAFT, 7L, 1, and 5), each precisely verifying its respective field without overly broad or weak predicates.	StockDocumentServiceTest.java lines 364–366; StockDocumentService.java lines 57, 64–66, 303, 358–368; UC-03 / FR-03; TS-FR03-01
+Assertion Completeness	1	Within handleCreateDocument's responsibility to create and save an import document with its supplier and product lines, the test verifies only documentCode, status, createdBy, detail count, and detail quantity, omitting verification of supplierId, detail productId, documentType, documentDate, and the documentRepository.saveAndFlush(...) interaction. Confirmation-stage InventoryTransaction and Inventory updates are excluded as outside handleCreateDocument's method boundary.	UC-03 / FR-03 (Mô tả, Hậu điều kiện, Luồng chính bước 3–5); TS-FR03-01; StockDocumentServiceTest.java lines 91–95, 355–367; StockDocumentService.java lines 56–72, 266–314, 348–369
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 355–367
+
+Separate required outcome with no appropriate verification: Association of the valid supplier (supplierId = 2L) on the created import document (response.supplierId()).
+
+Expected behavior and its source: UC-03 / FR-03 (Luồng chính bước 3–5: "Hệ thống kiểm tra dữ liệu phiếu, sản phẩm và nhà cung cấp.") and TS-FR03-01 (Điều kiện: "Lập phiếu với nhà cung cấp, sản phẩm và số lượng dương hợp lệ.") require recording the import document with the validated supplier; StockDocumentService#applyDraftData (lines 271–276, 309) and #toResponse (line 362) assign and expose supplierId.
+
+Exact code evidence:
+
+Java
+// StockDocumentServiceTest.java lines 358, 362, 364–366
+when(supplierRepository.findById(2L)).thenReturn(Optional.of(supplier));
+...
+var response = stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 5))));
+
+assertEquals("DOC-1", response.documentCode()); assertEquals(StockDocumentStatusEnum.DRAFT, response.status());
+assertEquals(7L, response.createdBy());
+assertEquals(1, response.details().size()); assertEquals(5, response.details().get(0).quantity());
+
+
+Concise explanation of why this is an issue: Although the test stubs supplierRepository.findById(2L) and passes supplier ID 2L, it never asserts response.supplierId(). If handleCreateDocument failed to attach the supplier to the StockDocument entity, the test would still pass.
+
+Concrete improvement suggestion: Add assertEquals(2L, response.supplierId()); to verify that the supplier is attached to the created import document.
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 355–367
+
+Separate required outcome with no appropriate verification: Identity of the recorded product (productId = 1L / productCode = "P-1") in the saved document detail line (response.details().get(0)).
+
+Expected behavior and its source: UC-03 / FR-03 (Mô tả: "Ghi nhận hàng nhập kho theo thông tin phiếu và các dòng sản phẩm..."; Hậu điều kiện: "Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu...") and TS-FR03-01 (Điều kiện: "Lập phiếu với nhà cung cấp, sản phẩm và số lượng dương hợp lệ.") require recording the specified product line; StockDocumentService#applyDraftData (lines 293–305) and #toResponse (lines 349–356) populate DetailResponse with productId, productCode, and quantity.
+
+Exact code evidence:
+
+Java
+// StockDocumentServiceTest.java lines 359, 362, 366
+when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+...
+var response = stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 5))));
+...
+assertEquals(1, response.details().size()); assertEquals(5, response.details().get(0).quantity());
+
+
+Concise explanation of why this is an issue: The test verifies only that one detail line exists with quantity 5, without verifying that the detail line references product 1L ("P-1").
+
+Concrete improvement suggestion: Add assertEquals(1L, response.details().get(0).productId()); (and optionally assertEquals("P-1", response.details().get(0).productCode());).
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 355–367
+
+Separate required outcome with no appropriate verification: Document type (StockDocumentTypeEnum.IMPORT) and document header date (LocalDate.of(2025, 1, 5)) on the created document response.
+
+Expected behavior and its source: UC-03 / FR-03 ("Lập phiếu nhập kho", Mô tả: "Ghi nhận hàng nhập kho theo thông tin phiếu và các dòng sản phẩm...") requires recording an import document with its header information; StockDocumentService#applyDraftData (lines 308, 310) and #toResponse (lines 361, 364) set and return documentType and documentDate.
+
+Exact code evidence:
+
+Java
+// StockDocumentServiceTest.java lines 93–94, 362, 364–366
+return new StockDocumentDTO.CreateRequest(" DOC-1 ", type, supplierId,
+    LocalDate.of(2025, 1, 5), "note", details);
+...
+var response = stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 5))));
+
+assertEquals("DOC-1", response.documentCode()); assertEquals(StockDocumentStatusEnum.DRAFT, response.status());
+assertEquals(7L, response.createdBy());
+assertEquals(1, response.details().size()); assertEquals(5, response.details().get(0).quantity());
+
+
+Concise explanation of why this is an issue: Neither response.documentType() (StockDocumentTypeEnum.IMPORT) nor response.documentDate() (LocalDate.of(2025, 1, 5)) is asserted, leaving the created document's type and date unverified.
+
+Concrete improvement suggestion: Add assertEquals(StockDocumentTypeEnum.IMPORT, response.documentType()); and assertEquals(LocalDate.of(2025, 1, 5), response.documentDate());.
+
+Finding ID: F4
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails, lines 355–367
+
+Separate required outcome with no appropriate verification: Explicit verification that the created StockDocument was passed to documentRepository.saveAndFlush(...).
+
+Expected behavior and its source: FR-03 ("Tiêu chí kiểm thử: Phiếu nhập và giao dịch được lưu..."), UC-03 ("Hậu điều kiện: Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu..."), and TS-FR03-01 ("Kết quả mong đợi: Phiếu được lưu...") require saving the import document; in StockDocumentService#handleCreateDocument (line 70), this is performed via documentRepository.saveAndFlush(document).
+
+Exact code evidence:
+
+Java
+// StockDocumentServiceTest.java line 360 (stubbing only; no verify(...) call in lines 364–366)
+when(documentRepository.saveAndFlush(any(StockDocument.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+
+Concise explanation of why this is an issue: documentRepository.saveAndFlush(...) is configured as a stub (when(...)) rather than explicitly verified with verify(...) (note that in this unit test setup, verifying saveAndFlush confirms the repository method invocation in memory rather than durable database persistence).
+
+Concrete improvement suggestion: Add verify(documentRepository).saveAndFlush(any(StockDocument.class)); (or capture the saved StockDocument with ArgumentCaptor<StockDocument> to verify the persisted entity).
+   
+REVIEW_T10_P2.txt
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+What is unclear, missing, or conflicting: The requirement mapping is marked Partial, and no separate method-level specification or unit-test contract (Lab2_Final.xlsx Function18 / UTCID01) was supplied (Any additional approved acceptance criteria or method contract: None supplied). Specifically, UC-03 / FR-03 and TS-FR03-01 describe the complete import workflow through confirmation—including recording an InventoryTransaction and increasing Inventory—whereas StockDocumentService#handleCreateDocument only creates the initial DRAFT document, deferring transaction and inventory updates to StockDocumentService#handleConfirmDocument (lines 111–180). Additionally, UC-03 / FR-03 and TS-FR03-01 do not explicitly define the intermediate DRAFT status name.
+
+Which category is affected: Assertion Completeness (and provenance of the DRAFT status lifecycle state).
+
+Why it prevents a defensible decision: It does not prevent a defensible 0/1 decision for either category: StockDocumentService's production flow clearly separates draft creation (handleCreateDocument) from confirmation (handleConfirmDocument), establishing that inventory and transaction effects are outside handleCreateDocument's responsibility, while creating and saving the import document with its supplier and product details clearly fall within handleCreateDocument's responsibility under UC-03 / FR-03 and TS-FR03-01.
+
+Which exact source or clarification would resolve it: The formal method-level specification / UTC contract for Function18 (UTCID01) documenting the draft-creation step separately from UC-03 document confirmation.
+   
+REVIEW_T10_P2.txt
+
+E. SCOPE STATEMENT
+This review covers only the single target unit-test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid01_importCreatesDraftWithSupplierAndDetails and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. Assigning label 0 indicates that no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct. This is a static source-code review only and does not validate production behavior by executing the test.
+   
+REVIEW_T10_P2.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=1

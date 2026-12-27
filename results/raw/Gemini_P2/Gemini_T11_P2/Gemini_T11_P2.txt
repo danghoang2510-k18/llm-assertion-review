@@ -1,0 +1,74 @@
+RUN: Gemini_P2_T11
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:58:11.705Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T11
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 369–379)
+
+Target test method: function18_utcid02_exportWithoutSupplierIsAllowed
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 (Lập phiếu xuất kho), FR-04
+
+Test Specification ID(s): TS-FR04-01 (with unprovided test-matrix reference Function18 / UTCID02 in test metadata)
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 369–379, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 44–72, 110–180, 253–314, 348–369)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	All three existing assertions (assertEquals(StockDocumentTypeEnum.EXPORT, response.documentType()), assertNull(response.supplierId()), assertEquals(StockDocumentStatusEnum.DRAFT, response.status())) verify exact enum or null values on specific StockDocumentDTO.Response fields rather than using weak or overly broad checks.	StockDocumentServiceTest.java lines 376–378; UC-04 / FR-04 & TS-FR04-01 (export document creation); StockDocumentService.java lines 56–72, 264–279, 348–369.
+Assertion Completeness	U	The requirement mapping is Partial: UC-04 / FR-04 and TS-FR04-01 describe end-to-end export confirmation and stock deduction (performed later in handleConfirmDocument), while no SRS requirement, Function18 / UTCID02 specification, or method contract is supplied defining required observable outcomes for draft export creation without a supplier (handleCreateDocument).	Requirement mapping (Partial, discrepancy note, Any additional approved acceptance criteria or method contract: None supplied); UC-04 / FR-04; TS-FR04-01; StockDocumentServiceTest.java lines 53–55, 369–379; StockDocumentService.java lines 56–72, 111–180, 253–314.
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+What is unclear, missing, or conflicting:
+
+The mapped SRS (UC-04: Lập phiếu xuất kho / FR-04: "Hậu điều kiện: Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận"; "Luồng chính (bước 3–5): Hệ thống kiểm tra dữ liệu và truy vấn tồn kho khả dụng. Hệ thống xác định dữ liệu hợp lệ và tồn kho đủ. Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công") and Test Specification (TS-FR04-01: "Điều kiện: Xuất số lượng nhỏ hơn tồn khả dụng. | Kết quả mong đợi: Phiếu xuất được ghi nhận; tồn giảm đúng bằng lượng xuất") specify the confirmed export workflow rather than draft creation. As noted in the requirement mapping, StockDocumentService#handleCreateDocument (lines 56–72) only creates a DRAFT document, whereas inventory and transaction effects occur later in handleConfirmDocument (lines 111–180).
+
+No approved acceptance criteria, method contract, or test specification for Function18 / UTCID02 (referenced in StockDocumentServiceTest.java lines 53–55 as sheet FunctionXX, cột UTCIDYY trong Lab2_Final.xlsx and line 370 @DisplayName("Function18 · UTCID02 – Tạo phiếu EXPORT hợp lệ không supplier")) is supplied (Any additional approved acceptance criteria or method contract: None supplied). Thus, it is unspecified whether additional draft response fields (e.g., documentCode, documentDate, note, createdBy, details product/quantity) or repository interactions (documentRepository.saveAndFlush(...)) are required observable outcomes for this scenario.
+
+Which category is affected: Assertion Completeness.
+
+Why it prevents a defensible decision: Without an authoritative specification for draft export creation (Function18 / UTCID02), asserting a missing verification (1) would improperly treat production implementation details (handleCreateDocument / applyDraftData / toResponse) or test naming as undocumented business rules, while certifying full completeness (0) cannot be justified without the draft-creation requirements.
+
+Which exact source or clarification would resolve it: The approved functional specification / SRS use case covering draft stock document creation (Function18) and the corresponding test specification entry UTCID02 from Lab2_Final.xlsx (or an approved method contract for StockDocumentService#handleCreateDocument).
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest#function18_utcid02_exportWithoutSupplierIsAllowed (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 369–379) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates that no issue was identified from the supplied context and within the defined scope, and is not proof of universal test correctness. This review is based solely on static source-code inspection and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=U

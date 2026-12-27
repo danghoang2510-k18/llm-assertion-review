@@ -1,0 +1,125 @@
+RUN: Gemini_P2_T14
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T11:14:47.550Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T14
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class ConfirmCreateUpdateSubmitCases), src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 437–444)
+
+Target test method: function18_utcid09_duplicateProductRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 56–72, delegating to applyDraftData at lines 253–314)
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T14.txt (SRS and Test Specification mapping excerpts)
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 437–444, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–382)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+   
+REVIEW_T14_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	Line 442 uses assertThrows(Exception.class, ...), which is overly broad and would pass on unrelated runtime defects (e.g., NullPointerException) or distinct rejection paths (IdInvalidException, AlreadyExistsException, IllegalStateException) rather than the IllegalArgumentException deliberately thrown for duplicate products.	StockDocumentServiceTest.java line 442; StockDocumentService.java lines 68, 289–291 (throw new IllegalArgumentException(...)); UC-03/FR-03, UC-04/FR-04, TS-FR03-03.
+Assertion Completeness	0	Within handleCreateDocument's responsibility, both observable outcomes for rejecting invalid document details—throwing an exception (line 442) and not persisting the document via documentRepository.saveAndFlush(any()) (line 443)—are verified; transaction creation and stock updates occur only in handleConfirmDocument (lines 111–180).	StockDocumentServiceTest.java lines 442–443; StockDocumentService.java lines 56–72, 281–314; UC-03/FR-03, UC-04/FR-04, TS-FR03-03.
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid09_duplicateProductRejected, line 442
+
+Existing assertion/verification that is too weak:
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+
+Expected behavior and its source:
+
+SRS UC-03 / FR-03: "Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa." and "Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống." (invalid product lines must be rejected with an error and not recorded).
+
+SRS UC-04 / FR-04: "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu." (invalid export document data must be rejected with an error and not recorded).
+
+Test Specification TS-FR03-03: "Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn." (reject invalid input without recording).
+
+Production contract in src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 68 and 289–291 (applyDraftData): duplicate productId entries in details are explicitly rejected by throwing IllegalArgumentException.
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, lines 440–443):
+
+Java
+authenticate(); when(documentRepository.existsByDocumentCode("DOC-1")).thenReturn(false);
+when(productRepository.findById(1L)).thenReturn(Optional.of(activeProduct()));
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+verify(documentRepository, never()).saveAndFlush(any());
+
+
+Production (StockDocumentService.java, lines 289–291):
+
+Java
+if (!productIds.add(request.productId())) {
+    throw new IllegalArgumentException("Duplicate product in document: " + request.productId());
+}
+
+
+Concise explanation of why this is an issue:
+Asserting Exception.class is too broad to distinguish the intended duplicate-product validation failure (IllegalArgumentException) from unrelated defects (such as an unexpected NullPointerException) or other failure paths in handleCreateDocument / applyDraftData that throw AlreadyExistsException (line 60), IdInvalidException (lines 272, 294), or IllegalStateException (lines 275, 297).
+
+Concrete improvement suggestion:
+Narrow the asserted exception type on line 442 from Exception.class to IllegalArgumentException.class:
+
+Java
+assertThrows(IllegalArgumentException.class, () -> stockDocumentService.handleCreateDocument(
+    createRequest(StockDocumentTypeEnum.EXPORT, null, List.of(detail(1L, 1), detail(1L, 2)))));
+```[cite: 1]
+
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid09_duplicateProductRejected (lines 437–444) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates that no issue was identified for that dimension from the supplied context and within the defined scope, and does not constitute proof of universal test correctness. This is a static source-code review and does not validate production behavior by executing the test.
+   
+REVIEW_T14_P2.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

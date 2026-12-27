@@ -1,0 +1,141 @@
+RUN: Gemini_P2_T01
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:26:30.115Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T01
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 165–187)
+
+Target test method: function01_utcid01_import_updatesInventoryTransactionAndAlert
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03, FR-03
+
+Test Specification ID(s): TS-FR03-01
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–187)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–382)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	All existing assertions and Mockito verifications check exact expected values (InventoryTransactionTypeEnum.IMPORT, 10, 15, 5, StockDocumentStatusEnum.COMPLETED on both document and response, and product ID 1L on lowStockAlertService.synchronizeForProduct(1L)), precisely distinguishing the intended confirmation outcomes from incorrect values.	StockDocumentServiceTest.java lines 177–186; UC-03 / FR-03; TS-FR03-01
+Assertion Completeness	1	While the test verifies the recorded InventoryTransaction, the COMPLETED document status, and alert synchronization, it never asserts that the Inventory entity's quantityOnHand (stock.getQuantityOnHand()) increased from 10 to 15 after handleConfirmDocument mutated inventory.setQuantityOnHand(after).	StockDocumentServiceTest.java lines 171–186; StockDocumentService.java line 157; UC-03 / FR-03 ("tồn kho tăng theo số lượng đã ghi nhận"); TS-FR03-01 ("tồn tăng đúng số lượng")
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, inner class ConfirmCreateUpdateSubmitCases, method function01_utcid01_import_updatesInventoryTransactionAndAlert, lines 167–187
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome — the inventory quantity on hand (stock.getQuantityOnHand()) increasing by the imported quantity (10 + 5 = 15) — has no assertion or verification.
+
+Expected behavior and its source:
+
+UC-03 / FR-03 (SRS, Bảng mô tả Use Case):
+
+Tiêu chí kiểm thử: "Phiếu nhập và giao dịch được lưu; số lượng tồn tăng tương ứng."
+
+Hậu điều kiện: "Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu; tồn kho tăng theo số lượng đã ghi nhận."
+
+Luồng chính (bước 3–5): "Hệ thống lưu phiếu/giao dịch, cập nhật tồn kho và thông báo thành công."
+
+TS-FR03-01:
+
+Điều kiện: "Lập phiếu với nhà cung cấp, sản phẩm và số lượng dương hợp lệ."
+
+Kết quả mong đợi: "Phiếu được lưu; giao dịch nhập được ghi nhận; tồn tăng đúng số lượng."
+
+Exact code evidence:
+
+Target test (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 170–186):
+
+Java
+document.getDetails().get(0).setQuantity(5);
+Inventory stock = inventory(p, 10);
+stubPendingDocument(document);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+
+var response = stockDocumentService.handleConfirmDocument(1L);
+
+ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+verify(transactionRepository).save(captor.capture());
+InventoryTransaction transaction = captor.getValue();
+assertEquals(InventoryTransactionTypeEnum.IMPORT, transaction.getTransactionType());
+assertEquals(10, transaction.getQuantityBefore());
+assertEquals(15, transaction.getQuantityAfter());
+assertEquals(5, transaction.getQuantityChange());
+assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());
+assertEquals(StockDocumentStatusEnum.COMPLETED, response.status());
+verify(lowStockAlertService).synchronizeForProduct(1L);
+
+
+Production method (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 136–157):
+
+Java
+int before = inventory.getQuantityOnHand();
+int quantity = detail.getQuantity();
+...
+int change = document.getDocumentType() == StockDocumentTypeEnum.IMPORT ? quantity : -quantity;
+...
+after = Math.addExact(before, change);
+...
+inventory.setQuantityOnHand(after);
+
+
+Concise explanation of why this is an issue: Both UC-03 / FR-03 and TS-FR03-01 explicitly require the product's inventory stock to increase by the imported quantity (10 + 5 = 15). In StockDocumentService#handleConfirmDocument (line 157), the service updates the Inventory entity's in-memory state directly via inventory.setQuantityOnHand(after) without calling inventoryRepository.save(...). Although the test instantiates Inventory stock = inventory(p, 10) and checks the quantityBefore and quantityAfter fields on the saved InventoryTransaction, it never asserts stock.getQuantityOnHand(). Consequently, if inventory.setQuantityOnHand(after) were omitted or set to a wrong value, the test would still pass.
+
+Concrete improvement suggestion: Add an assertion verifying the updated in-memory quantityOnHand on stock after handleConfirmDocument(1L) executes (noting that because InventoryRepository is mocked, this verifies in-memory entity state rather than database persistence):
+
+Java
+assertEquals(15, stock.getQuantityOnHand());
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest#function01_utcid01_import_updatesInventoryTransactionAndAlert (lines 165–187) and evaluates only Assertion Specificity and Assertion Completeness against the supplied SRS, Test Specification, and production context. A label of 0 indicates only that no issue was identified for that category from the supplied context and within the defined scope; it is not proof that the test is universally correct. This is a static source-code review and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=1

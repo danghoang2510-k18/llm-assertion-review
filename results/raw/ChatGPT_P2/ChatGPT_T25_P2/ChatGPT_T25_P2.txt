@@ -1,0 +1,190 @@
+RUN: ChatGPT_P2_T25
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3988-f364-83ec-9aed-394bdad1eb51
+Saved: 2026-12-12T12:12:28.451Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T25
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function28_utcid01_success
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleCancelStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-04
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_T25_P2.txt — embedded REVIEW_INPUT_T25.txt package, including the SRS and Test Specification excerpts.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StocktakeDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StocktakeRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StocktakeStatusEnum.java
+
+The target method and mapping are identified in the supplied package. 
+REVIEW_T25_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+U
+
+	
+
+The existing assertNotNull(mockStocktake.getStatus()) does not establish that cancellation occurred. However, TS-FR09-04 does not explicitly specify the required post-cancellation status value. The implementation's use of CANCELLED cannot independently establish the required business outcome.
+
+	
+
+Test initializes the status to DRAFT and checks only non-null. TS-FR09-04 specifies no adjustment and unchanged inventory, but does not specify the resulting status. 
+REVIEW_T25_P2.txt
+ 
+REVIEW_T25_P2.txt
+ 
+REVIEW_T25_P2.txt
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify either of the two explicitly required cancellation outcomes: no adjustment is recorded and inventory remains unchanged. The status assertion does not cover these separate outcomes.
+
+	
+
+TS-FR09-04 expected result: “Không ghi nhận điều chỉnh; tồn kho giữ nguyên”. The target test contains only the status non-null assertion. 
+REVIEW_T25_P2.txt
+ 
+REVIEW_T25_P2.txt
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.CrudAndQueryCases, method function28_utcid01_success, lines 339–347.
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: The required absence of an adjustment record is not verified.
+
+Expected behavior and its source: TS-FR09-04 specifies that when the user cancels before confirmation, no adjustment must be recorded: “Không ghi nhận điều chỉnh”.
+
+Exact code evidence:
+
+Java
+StocktakeDTO.Response response = stocktakeService.handleCancelStocktake(1L);
+
+assertNotNull(mockStocktake.getStatus());
+
+There is no Mockito verification that an adjustment transaction is not saved. 
+REVIEW_T25_P2.txt
+
+Concise explanation of why this is an issue: The existing assertion checks only the in-memory status field. It does not establish the separate required outcome that cancellation records no inventory adjustment.
+
+Concrete improvement suggestion: Add a focused negative verification against the mocked InventoryTransactionRepository, verifying that save(...) is never invoked with an InventoryTransaction during this cancellation scenario. This would verify the absence of the relevant save interaction, not durable database state.
+
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.CrudAndQueryCases, method function28_utcid01_success, lines 339–347.
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: The required unchanged-inventory outcome is not verified.
+
+Expected behavior and its source: TS-FR09-04 specifies that inventory must remain unchanged when the user cancels before confirmation: “tồn kho giữ nguyên”.
+
+Exact code evidence:
+
+Java
+StocktakeDTO.Response response = stocktakeService.handleCancelStocktake(1L);
+
+assertNotNull(mockStocktake.getStatus());
+
+No inventory quantity is inspected, and no negative verification of inventory write operations is present. 
+REVIEW_T25_P2.txt
+
+Concise explanation of why this is an issue: A non-null stocktake status does not verify that inventory remains unchanged. This is a separate expected outcome from the absence of an adjustment record.
+
+Concrete improvement suggestion: Add a focused verification such as verify(inventoryRepository, never()).save(any(Inventory.class)). Alternatively, use a controlled inventory fixture and assert that its quantity remains unchanged. A mocked repository verification establishes only the absence of that write interaction, not durable database state.
+
+The production method handleCancelStocktake retrieves the stocktake, checks that it is a draft, sets its status, and returns a response; it does not invoke inventory or transaction repository operations in the supplied implementation. 
+REVIEW_T25_P2.txt
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+What is unclear, missing, or conflicting: The required stocktake status after a successful cancellation is not explicitly specified. TS-FR09-04 states that cancellation before confirmation must result in no adjustment and unchanged inventory, but it does not state that the resulting status must be CANCELLED or otherwise define the expected status value.
+
+Which category is affected: Assertion Specificity.
+
+Why it prevents a defensible decision: The test checks assertNotNull(mockStocktake.getStatus()), and the setup initializes the status to DRAFT. This assertion would still pass if the status remained DRAFT. However, without an authoritative expected post-cancellation status, the supplied sources do not support a definitive comparison against a required status value. The production implementation sets StocktakeStatusEnum.CANCELLED, but production code is not itself an authoritative source of expected business behavior.
+
+Which exact source or clarification would resolve it: An explicit expected-result statement in TS-FR09-04, or an approved method contract/acceptance criterion specifying the required stocktake status after cancellation. 
+REVIEW_T25_P2.txt
+ 
+REVIEW_T25_P2.txt
+ 
+REVIEW_T25_P2.txt
+
+The notification requirement in TS-FR09-04 applies to invalid data. The target scenario is cancellation before confirmation, so this review does not require a notification assertion for this scenario.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method function28_utcid01_success and the two defined dimensions: Assertion Specificity and Assertion Completeness. Label 0 means no issue was identified from the supplied context and is not proof of universal correctness. This review evaluates the supplied source code only; it does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=U; Completeness=1

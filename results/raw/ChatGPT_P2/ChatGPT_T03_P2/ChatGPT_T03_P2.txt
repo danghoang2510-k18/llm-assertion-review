@@ -1,0 +1,197 @@
+RUN: ChatGPT_P2_T03
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d150d-2f1c-83ec-a3e9-178feefad6f8
+Saved: 2026-12-12T09:35:21.959Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T03
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class: ConfirmCreateUpdateSubmitCases); src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid03_exportExactlyAllStockLeavesZero()
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho; FR-04
+
+Test Specification ID(s): TS-FR04-02
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T03.txt — supplied input package.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java — target method, nested test-class mocks, fixture helpers, and stubbing.
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java — handleConfirmDocument and its relevant confirmation flow.
+
+Related entity definitions: Inventory.java, InventoryTransaction.java, StockDocument.java, StockDocumentDetail.java, and Product.java.
+
+Related repository definitions: InventoryRepository.java, InventoryTransactionRepository.java, and StockDocumentRepository.java.
+
+Related enum, DTO, and exception definitions supplied in the package.
+
+SRS UC-04 / FR-04 and Test Specification TS-FR04-02 excerpts included in the input package.
+
+B. CATEGORY CLASSIFICATION
+
+| Category | Label (0/1/U) | Concise rationale | Evidence / expected-behavior source |
+|---|---|---|---|
+| Assertion Specificity | 1 | assertTrue(stock.getQuantityOnHand() >= 0) only establishes that the remaining quantity is nonnegative. It also passes when positive stock remains, although the expected result for exporting exactly the available stock is zero. | Test method, line 217; TS-FR04-02: “Xuất số lượng bằng tồn khả dụng. | Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0.” |
+| Assertion Completeness | 1 | The test does not verify separate required recording outcomes: that the stock document is recorded and that its corresponding inventory transaction is saved. These outcomes are included in UC-04 but are not checked through state assertions or Mockito verification. | SRS UC-04, postcondition and main flow: “Phiếu xuất được lưu” and “Hệ thống lưu phiếu/giao dịch”; test method, lines 216–217; production method, lines 159–177. |
+
+C. FINDINGS
+F1 — Existing inventory assertion is too weak
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases.function01_utcid03_exportExactlyAllStockLeavesZero(), line 217.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+Expected behavior and its source:
+
+TS-FR04-02: “Xuất số lượng bằng tồn khả dụng. | Kết quả mong đợi: Theo quy tắc không cho âm kho, giao dịch được chấp nhận và tồn còn 0.”
+
+SRS UC-04: The postcondition requires inventory to decrease by exactly the confirmed export quantity.
+
+Exact code evidence:
+
+Java
+Inventory stock = inventory(p, 10);
+stubPendingDocument(document);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+stockDocumentService.handleConfirmDocument(1L);
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+The initial inventory quantity is 10, and the document detail quantity is also set to 10.
+
+Why this is an issue:
+
+The required remaining quantity is exactly zero. However, the existing assertion accepts any nonnegative result, including 1, 5, or 10. Those outcomes would satisfy the assertion while failing the expected result. The verification therefore does not distinguish the required outcome from meaningful incorrect inventory quantities.
+
+Concrete improvement suggestion:
+
+Java
+assertEquals(0, stock.getQuantityOnHand());
+F2 — Document recording outcome is not verified
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases.function01_utcid03_exportExactlyAllStockLeavesZero(), lines 214–217.
+
+Separate required outcome with no appropriate verification:
+
+The successful recording of the stock document is not checked.
+
+Expected behavior and its source:
+
+SRS UC-04, postcondition: “Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.”
+
+SRS UC-04, main flow: “Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.”
+
+Exact code evidence:
+
+Java
+stubPendingDocument(document);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+stockDocumentService.handleConfirmDocument(1L);
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+The fixture creates the document with StockDocumentStatusEnum.PENDING_CHECK in the pendingDocument helper. The target method does not inspect the document's resulting state or verify the document repository's flush interaction.
+
+The production method implements the completion flow using:
+
+Java
+document.setStatus(StockDocumentStatusEnum.COMPLETED);
+documentRepository.flush();
+
+Why this is an issue:
+
+The inventory quantity assertion does not establish that the separate stock-document recording outcome was achieved. The test can therefore pass without checking the document's resulting state or whether the service requested the document flush associated with its recording flow.
+
+Concrete improvement suggestion:
+
+Add a state assertion for the document's resulting status and verify the relevant repository flush interaction:
+
+Java
+assertEquals(StockDocumentStatusEnum.COMPLETED, document.getStatus());
+verify(documentRepository).flush();
+
+These checks establish the in-memory document state and the requested flush interaction; they do not independently prove durable database persistence.
+
+F3 — Inventory transaction saving is not verified
+
+Finding ID: F3
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases.function01_utcid03_exportExactlyAllStockLeavesZero(), lines 214–217.
+
+Separate required outcome with no appropriate verification:
+
+The creation and submission of the inventory transaction associated with the export are not verified.
+
+Expected behavior and its source:
+
+SRS UC-04, main flow: “Hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.”
+
+The SRS explicitly identifies saving the transaction as part of successful document confirmation.
+
+Exact code evidence:
+
+The target test stubs the inventory repository and calls the production method, but contains no verification of transactionRepository:
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(stock));
+stockDocumentService.handleConfirmDocument(1L);
+assertTrue(stock.getQuantityOnHand() >= 0);
+
+The production method creates and saves the transaction:
+
+Java
+InventoryTransaction transaction = new InventoryTransaction();
+// ...
+transactionRepository.save(transaction);
+
+The test class declares transactionRepository as a Mockito mock.
+
+Why this is an issue:
+
+The SRS identifies transaction recording as a separate expected outcome. Checking the inventory object's quantity does not establish that the corresponding inventory transaction was submitted to the repository. Since the repository is mocked, an appropriate verification of its save invocation is available but absent.
+
+Concrete improvement suggestion:
+
+Java
+verify(transactionRepository).save(any(InventoryTransaction.class));
+
+An ArgumentCaptor<InventoryTransaction> could additionally be used if the test needs to inspect the submitted transaction. The Mockito verification establishes invocation, not durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid03_exportExactlyAllStockLeavesZero(), and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test, establish actual database transaction commitment, or claim that any code change has been applied.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

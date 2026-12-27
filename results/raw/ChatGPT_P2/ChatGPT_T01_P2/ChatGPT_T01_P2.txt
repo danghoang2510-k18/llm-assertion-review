@@ -1,0 +1,171 @@
+RUN: ChatGPT_P2_T01
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1380-8984-83ec-b995-2588b20a8c33
+Saved: 2026-12-12T09:28:43.382Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T01
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid01_import_updatesInventoryTransactionAndAlert
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-01
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+Relevant enum definitions: StockDocumentStatusEnum, StockDocumentTypeEnum, InventoryTransactionTypeEnum, ProductStatusEnum, and SupplierStatusEnum.
+
+Embedded SRS excerpts for UC-03 / FR-03 and Test Specification TS-FR03-01. 
+REVIEW_T01_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+Existing assertions precisely check the transaction type, before/after quantities, quantity change, document status, and response status using exact expected values. The transaction is captured from the repository interaction and its relevant fields are checked individually. No existing verification is too broad or weak for the behavior it checks.
+
+	
+
+TS-FR03-01: transaction must be recorded and inventory must increase by the correct quantity. Test lines 178–186, particularly assertEquals(InventoryTransactionTypeEnum.IMPORT, ...), assertEquals(10, ...), assertEquals(15, ...), and assertEquals(5, ...).
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not assert the actual in-memory inventory quantity after confirmation. The transaction's quantityAfter is checked, but that is a separate object from the Inventory instance whose quantity must increase. A defect that records the correct transaction while failing to mutate inventory could pass the existing assertions.
+
+	
+
+SRS UC-03 / FR-03: “tồn kho tăng theo số lượng đã ghi nhận.” TS-FR03-01: “tồn tăng đúng số lượng.” Test lines 171, 175, and 182; production method line 157 performs inventory.setQuantityOnHand(after).
+
+C. FINDINGS
+Finding F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, method function01_utcid01_import_updatesInventoryTransactionAndAlert, after line 175 (within lines 165–187).
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: The separate required outcome of increasing the actual inventory quantity has no direct assertion.
+
+Expected behavior and its source:
+
+SRS UC-03 / FR-03, hậu điều kiện: “tồn kho tăng theo số lượng đã ghi nhận.”
+
+TS-FR03-01: “tồn tăng đúng số lượng.”
+
+The supplied scenario initializes inventory with quantity 10 and confirms an import detail with quantity 5. The expected resulting inventory quantity is therefore 15.
+
+Exact code evidence:
+
+Test setup, line 171:
+
+Java
+Inventory stock = inventory(p, 10);
+
+Service invocation, line 175:
+
+Java
+var response = stockDocumentService.handleConfirmDocument(1L);
+
+Existing transaction assertion, line 182:
+
+Java
+assertEquals(15, transaction.getQuantityAfter());
+
+Production inventory update, StockDocumentService#handleConfirmDocument, line 157:
+
+Java
+inventory.setQuantityOnHand(after);
+
+Concise explanation of why this is an issue: The assertion on transaction.getQuantityAfter() verifies the recorded transaction's resulting quantity, not the actual quantity of stock. These are distinct objects and outcomes. The test could still pass if the transaction were populated correctly but the inventory object were not updated. Consequently, the test does not directly verify the required inventory increase.
+
+Concrete improvement suggestion: Add an assertion on the actual inventory object after the service invocation:
+
+Java
+assertEquals(15, stock.getQuantityOnHand());
+
+This verifies the required in-memory inventory state without claiming that a mocked unit test establishes durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only dataset test T01, method function01_utcid01_import_updatesInventoryTransactionAndAlert, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness.
+
+This review is based on supplied source code and requirements. It does not validate production behavior by executing the test, nor does it establish that mocked repository interactions result in durable database persistence.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

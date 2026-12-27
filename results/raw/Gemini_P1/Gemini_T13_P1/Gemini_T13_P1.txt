@@ -1,0 +1,71 @@
+RUN: Gemini_P1_T13
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T10:03:08.826Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T13
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 425–435)
+
+Target test method: function18_utcid08_rejectsMissingOrInactiveProduct
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 425–435, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–72, 253–314)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Supplied SRS (UC-03 / FR-03, UC-04 / FR-04) and Test Specification (TS-FR03-03) excerpts
+   
+REVIEW_T13_P1.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	Existing assertions verify the exact domain/runtime exception types deliberately thrown on each rejection path (IdInvalidException.class when productRepository.findById(1L) returns Optional.empty(), and IllegalStateException.class when product status is ProductStatusEnum.INACTIVE) and verify never() on documentRepository.saveAndFlush(any()). Neither the SRS nor the Test Specification mandates specific exception messages.	StockDocumentServiceTest.java lines 430, 433–434; StockDocumentService.java (handleCreateDocument line 70, applyDraftData lines 293–298); UC-03 / FR-03, UC-04 / FR-04, TS-FR03-03
+Assertion Completeness	0	Within handleCreateDocument's responsibility (creating a DRAFT document without touching inventory or transactions, which are handled in handleConfirmDocument), the test verifies both required rejection outcomes (missing product and inactive product) and verifies via verify(documentRepository, never()).saveAndFlush(any()) that no document was persisted across either rejected call. Although the mapping is marked Partial because TS-FR03-03 targets import documents while the test uses StockDocumentTypeEnum.EXPORT, UC-04 / FR-04 and applyDraftData establish the same rejection and non-recording behavior for export documents.	
+
+StockDocumentServiceTest.java lines 427–435; StockDocumentService.java lines 56–72, 111–180, 293–298; UC-04 / FR-04 ("Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."), UC-03 / FR-03, TS-FR03-03 ("Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.")
+ 
+REVIEW_T13_P1.txt
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid08_rejectsMissingOrInactiveProduct and evaluates only Assertion Specificity and Assertion Completeness against the supplied context. A label of 0 indicates that no issue was identified from the supplied context and within the defined scope; it is not proof of universal test correctness. This source-code review does not execute the test or validate runtime production behavior
+.   
+REVIEW_T13_P1.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=0

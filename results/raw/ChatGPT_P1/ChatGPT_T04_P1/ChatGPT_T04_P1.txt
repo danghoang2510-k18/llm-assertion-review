@@ -1,0 +1,206 @@
+RUN: ChatGPT_P1_T04
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1569-1d14-83ec-8889-cdc6d8dd652d
+Saved: 2026-12-12T09:37:14.111Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T04
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Supplied SRS and Test Specification excerpts.
+
+REVIEW_T04_P1.txt
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) accepts exceptions unrelated to the missing-inventory rejection, including unexpected runtime failures. The production method explicitly throws IdInvalidException when the inventory lookup returns Optional.empty().
+
+	
+
+Test: StockDocumentServiceTest.java, line 253. Production: StockDocumentService#handleConfirmDocument, lines 124–125. IdInvalidException is the specific exception on this path.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies rejection and absence of transaction saving, but does not assert that the document remains unrecorded. The supplied expected behavior includes rejecting recording, while the document starts in PENDING_CHECK and the production method later changes its status to RECORDED.
+
+	
+
+SRS UC-04 alternative flow; TS-FR03-03 expected result; test helper and target method; StockDocumentService#handleConfirmDocument, line 130.
+
+REVIEW_T04_P1.txt
+REVIEW_T04_P1.txt
+REVIEW_T04_P1.txt
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction(), line 253.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Expected behavior and its source: The test scenario expects confirmation to be rejected when the inventory referenced by a document product does not exist. TS-FR03-03 specifies: “Từ chối ghi nhận”. The production method establishes the specific exception for this rejection path.
+
+Exact code evidence:
+
+Test:
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.empty());
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Production:
+
+Java
+Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+    .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+
+Concise explanation of why this is an issue: Exception.class is broader than the exception deliberately thrown for a missing inventory. The assertion would also pass if the method failed for an unrelated reason, such as an unexpected NullPointerException. Consequently, it does not precisely establish that the intended missing-inventory rejection occurred.
+
+Concrete improvement suggestion: Assert the specific exception type:
+
+Java
+assertThrows(IdInvalidException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L));
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction(), lines 250–255.
+
+Separate required outcome with no appropriate verification: The document must remain unrecorded when confirmation is rejected.
+
+Expected behavior and its source: SRS UC-04 specifies in its alternative flow: “Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu.” TS-FR03-03 also specifies: “Từ chối ghi nhận”.
+
+Exact code evidence:
+
+The fixture creates a document with PENDING_CHECK status:
+
+Java
+document.setStatus(StockDocumentStatusEnum.PENDING_CHECK);
+
+The target test verifies the exception and absence of transaction saving:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+The production method changes the document status after successfully retrieving the required inventories:
+
+Java
+document.setStatus(StockDocumentStatusEnum.RECORDED);
+
+Concise explanation of why this is an issue: The existing Mockito verification addresses transaction saving, but it does not directly verify the separate expected outcome that the document remains unrecorded. An exception assertion alone does not establish that the document's in-memory status was left unchanged. This is a distinct state outcome from the absence of a transaction save.
+
+Concrete improvement suggestion: After asserting the expected exception, verify the unchanged document status:
+
+Java
+assertEquals(StockDocumentStatusEnum.PENDING_CHECK, document.getStatus());
+REVIEW_T04_P1.txt
+REVIEW_T04_P1.txt
+REVIEW_T04_P1.txt
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. What is unclear, missing, or conflicting: The requirement mapping is marked Partial. TS-FR03-03 describes missing supplier/product references or references to non-existent objects, but no Test Specification row explicitly describes a missing Inventory record during export-document confirmation.
+
+Which category is affected: Assertion Specificity and Assertion Completeness, in terms of how specifically the expected behavior is mapped to this exact scenario.
+
+Why it prevents a fully specific requirement attribution: The general rejection and no-recording expectations are supplied, but the exact missing-inventory/export-confirmation scenario is not independently enumerated in the Test Specification. The review therefore relies on the supplied general requirement wording rather than treating the mapping as Direct.
+
+Which exact source or clarification would resolve it: A Test Specification entry explicitly covering an export document whose product has no corresponding Inventory record, including the expected exception/rejection and document-state outcome.
+
+2. Inventory-state verification: The fixture supplies no Inventory object for product ID 1L; the stub returns Optional.empty(). Therefore, there is no existing inventory quantity in this scenario to inspect for an in-memory change. The review does not infer a missing quantity assertion from an unavailable inventory object.
+
+Which category is affected: Assertion Completeness.
+
+Why it does not prevent the label decision: The supplied production flow performs the inventory lookup before entering the inventory-mutation and transaction-creation loop. The separately specified no-recording outcome can still be assessed through the document status.
+
+REVIEW_T04_P1.txt
+REVIEW_T04_P1.txt
+E. SCOPE STATEMENT
+
+This review covers only dataset test T04, method function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means no issue was identified from the supplied context and within the defined scope; it is not proof that the test is universally correct. This review is based on supplied source code and requirements and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

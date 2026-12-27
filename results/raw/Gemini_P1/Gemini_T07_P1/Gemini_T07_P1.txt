@@ -1,0 +1,76 @@
+RUN: Gemini_P1_T07
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:43:45.661Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T07
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 280–290)
+
+Target test method: function01_utcid10_importOverflowIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03
+
+Test Specification ID(s): TS-FR03-04
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	Both existing verifications are sufficiently precise for their intended checks: assertThrows(IllegalStateException.class, ...) asserts the exact exception class deliberately thrown on the overflow path in StockDocumentService#handleConfirmDocument (distinguishing the rejection from broad runtime errors), and verify(transactionRepository, never()).save(any()) uses any(), which is the strongest matcher for verifying that no InventoryTransaction save occurred.	StockDocumentServiceTest.java lines 288–289; StockDocumentService.java lines 151–155 (Math.addExact catching ArithmeticException and throwing IllegalStateException); UC-03 / FR-03 ("Ràng buộc nghiệp vụ: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống.") and TS-FR03-04 ("Hệ thống từ chối dữ liệu theo quy tắc số lượng; yêu cầu người dùng sửa.").
+Assertion Completeness	U	The requirement mapping is Partial: TS-FR03-04 covers zero, negative, or malformed input quantities rather than integer overflow of resulting stock, and UC-03 / FR-03 only states high-level quantity constraints and post-conditions. Because no explicit specification for the integer-overflow case (UTCID10) is supplied, it cannot be determined without guessing whether asserting rejection and non-creation of transactions alone is complete or whether verifying unchanged Inventory.quantityOnHand or other non-side-effects is also required.	StockDocumentServiceTest.java lines 281–290 (@DisplayName("Function01 · UTCID10 – Import làm tràn số nguyên")); StockDocumentService.java lines 130–177; Requirement Mapping (Partial status; UC-03 / FR-03 "Hậu điều kiện: Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu; tồn kho tăng theo số lượng đã ghi nhận." and "Ràng buộc nghiệp vụ: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống."; TS-FR03-04).
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+What is unclear, missing, or conflicting: The requirement mapping is marked Partial. TS-FR03-04 specifies only invalid import input quantities (Điều kiện: Số lượng nhập bằng 0, âm hoặc sai định dạng. | Kết quả mong đợi: Hệ thống từ chối dữ liệu theo quy tắc số lượng; yêu cầu người dùng sửa.), and UC-03 / FR-03 provides only general system quantity constraints (Ràng buộc nghiệp vụ: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống.). Neither source explicitly defines the expected observable outcomes when confirming a valid positive import quantity causes integer overflow of the resulting inventory quantity (Integer.MAX_VALUE + 1), and the referenced test specification case (Function01 · UTCID10 from Lab2_Final.xlsx) is not supplied.
+
+Which category is affected: Assertion Completeness (label U).
+
+Why it prevents a defensible decision: Without an authoritative expected-result specification for the overflow rejection scenario, it is not possible to determine whether asserting IllegalStateException and verify(transactionRepository, never()).save(any()) covers all required outcomes (0), or whether verifying additional post-rejection state invariants—such as confirming that Inventory.quantityOnHand remains Integer.MAX_VALUE or that lowStockAlertService / document flush side effects do not occur—is required (1). Treating production-code control flow alone as a requirement specification would improperly infer undocumented business rules.
+
+Which exact source or clarification would resolve it: The explicit Test Specification entry for Function01 · UTCID10 (from Lab2_Final.xlsx) or an approved SRS/FR acceptance criterion defining the required service-level observable outcomes and state invariants upon inventory integer overflow.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid10_importOverflowIsRejected (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 280–290) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates only that no issue was identified from the supplied context and within the defined scope, and does not constitute proof of universal correctness. This review is a static source-code and requirement inspection only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=U

@@ -1,0 +1,113 @@
+RUN: Gemini_P2_T12
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T10:01:28.882Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T12
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (nested class ConfirmCreateUpdateSubmitCases), src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 397–406)
+
+Target test method: function18_utcid05_missingOrInactiveSupplierRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03, FR-03
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 397–406, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–382)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/SupplierRepository.java
+   
+REVIEW_T12_P2.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	For the missing supplier case (line 402), assertThrows(IdInvalidException.class, ...) precisely matches the exception thrown by applyDraftData (line 272). However, for the inactive supplier case (line 404), assertThrows(Exception.class, ...) uses the root Exception type, which is overly broad and would also pass on unrelated failures (such as NullPointerException or IllegalArgumentException) instead of distinguishing the specific IllegalStateException deliberately thrown by applyDraftData (lines 274–276).	StockDocumentServiceTest.java (lines 401–404); StockDocumentService.java (handleCreateDocument line 68, applyDraftData lines 271–276); SRS UC-03 / FR-03 (Luồng thay thế); Test Spec TS-FR03-03
+Assertion Completeness	0	Within the responsibility of handleCreateDocument (creating and saving a DRAFT document), all required outcomes for this negative scenario are verified: rejection when the supplier does not exist (line 402), rejection when the supplier is INACTIVE (line 404), and verification that documentRepository.saveAndFlush(any()) is never invoked (line 405). Transaction creation and inventory quantity updates belong to handleConfirmDocument (lines 111–180) and are outside handleCreateDocument's responsibility.	StockDocumentServiceTest.java (lines 399–406); StockDocumentService.java (lines 56–72, 111–180, 266–276); SRS UC-03 / FR-03; Test Spec TS-FR03-03
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function18_utcid05_missingOrInactiveSupplierRejected, line 404
+
+Existing assertion/verification that is too weak: assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 1)))));
+
+Expected behavior and its source:
+
+SRS UC-03: Lập phiếu nhập kho / FR-03 (Luồng thay thế): “Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa.” (When supplier information is invalid, the system rejects the operation with an error.)
+
+Test Specification TS-FR03-03: “Điều kiện: Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại. | Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.”
+
+Production contract in src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (handleCreateDocument line 68 calling applyDraftData lines 274–276): when supplier.getStatus() != SupplierStatusEnum.ACTIVE, the method deliberately throws IllegalStateException("Supplier is not active").
+
+Exact code evidence:
+
+Target test (StockDocumentServiceTest.java, lines 403–404):
+
+Java
+when(supplierRepository.findById(2L)).thenReturn(Optional.of(supplier(SupplierStatusEnum.INACTIVE)));
+assertThrows(Exception.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 1)))));
+
+
+Production code (StockDocumentService.java, lines 274–276):
+
+Java
+if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+    throw new IllegalStateException("Supplier is not active");
+}
+
+
+Concise explanation of why this is an issue: Asserting Exception.class is overly broad because any checked or unchecked exception (including unintended defects such as NullPointerException or wrong validation branch exceptions like IllegalArgumentException) would cause the assertion to pass, failing to verify that the method rejected the request specifically due to the inactive supplier state.
+
+Concrete improvement suggestion: Replace Exception.class on line 404 with IllegalStateException.class:
+
+Java
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleCreateDocument(createRequest(StockDocumentTypeEnum.IMPORT, 2L, List.of(detail(1L, 1)))));
+```[cite: 1]
+
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+   
+REVIEW_T12_P2.txt
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function18_utcid05_missingOrInactiveSupplierRejected (lines 397–406) and evaluates only Assertion Specificity and Assertion Completeness within the supplied project context. A label of 0 indicates only that no issue was identified for that dimension from the supplied context and within the defined scope; it is not proof of universal correctness. This review is a static source-code review and does not validate production behavior by executing the test.
+   
+REVIEW_T12_P2.txt
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=0

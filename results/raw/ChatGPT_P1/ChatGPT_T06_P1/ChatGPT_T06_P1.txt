@@ -1,0 +1,200 @@
+RUN: ChatGPT_P1_T06
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d17c0-19ac-83ec-82b4-e849b84490ca
+Saved: 2026-12-12T09:46:54.662Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T06
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 268–278
+
+Target test method: function01_utcid09_exportGreaterThanStockIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-04 — Lập phiếu xuất kho; FR-04
+
+Test Specification ID(s): TS-FR04-03
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+Relevant supplied entity, repository, and enum definitions; SRS UC-04 / FR-04 and TS-FR04-03 excerpts.
+
+REVIEW_T06_P1.txt
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+assertThrows(Exception.class, ...) accepts any exception, including unrelated failures. It does not specifically establish the insufficient-stock rejection. The production method deliberately throws IllegalStateException on that path, allowing a more precise exception-type assertion.
+
+	
+
+Test: StockDocumentServiceTest.java, line 276. Production: StockDocumentService.java, lines 145–146. Expected rejection: SRS UC-04 / FR-04 and TS-FR04-03.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies that no inventory transaction is saved, but does not assert the separate expected outcome that inventory remains unchanged. The mocked repository returns a real in-memory Inventory object whose quantity could be inspected after the call.
+
+	
+
+Expected result: TS-FR04-03, “tồn không đổi”. Test: StockDocumentServiceTest.java, lines 275–278. Production inventory mutation: StockDocumentService.java, lines 149–157.
+
+C. FINDINGS
+Finding F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest, method function01_utcid09_exportGreaterThanStockIsRejected, line 276.
+
+Existing assertion/verification that is too weak:
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Expected behavior and its source:
+
+SRS UC-04 / FR-04: When available stock is insufficient, the system must report an error and must not record the stock document.
+
+TS-FR04-03: “Từ chối ghi nhận; tồn không đổi; có thông báo không đủ hàng.”
+
+The supplied production method deliberately throws IllegalStateException when an export quantity exceeds available inventory, at StockDocumentService.java, lines 145–146.
+
+Exact code evidence:
+
+Java
+if (change < 0 && before < quantity) {
+    throw new IllegalStateException("Insufficient stock for product: " + productId);
+}
+
+Why this is an issue: Exception.class is too broad. The assertion would also pass for unrelated exceptions, such as an unexpected NullPointerException. Consequently, it does not reliably distinguish the intended insufficient-stock rejection from an unrelated implementation failure.
+
+Concrete improvement suggestion: Assert the specific exception type established by the supplied rejection path:
+
+Java
+assertThrows(IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L));
+
+An exact exception-message assertion is not required by the supplied SRS or Test Specification.
+
+Finding F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest, method function01_utcid09_exportGreaterThanStockIsRejected, lines 275–278.
+
+Separate required outcome with no appropriate verification: The test does not verify that inventory remains unchanged after the insufficient-stock rejection.
+
+Expected behavior and its source:
+
+TS-FR04-03 explicitly requires: “tồn không đổi.”
+
+SRS UC-04 / FR-04 requires rejection when available stock is insufficient and states that the system must not record the document.
+
+Exact code evidence:
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L))
+    .thenReturn(Optional.of(inventory(p, 4)));
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+The test verifies only that transactionRepository.save(...) is not invoked. It does not retain the returned Inventory object or assert its quantityOnHand.
+
+The production method checks for insufficient stock before performing the inventory mutation:
+
+Java
+if (change < 0 && before < quantity) {
+    throw new IllegalStateException("Insufficient stock for product: " + productId);
+}
+
+inventory.setQuantityOnHand(after);
+
+Why this is an issue: Verifying that no inventory transaction is saved does not establish that the in-memory inventory quantity remains unchanged. A regression that changes the inventory object before throwing could go undetected by the current test. The expected unchanged-inventory outcome is a separate requirement from the rejection exception and the absence of a transaction save.
+
+Concrete improvement suggestion: Retain the inventory fixture and assert its quantity after the rejection:
+
+Java
+Inventory stock = inventory(p, 4);
+when(inventoryRepository.findByProductIdForUpdate(1L))
+    .thenReturn(Optional.of(stock));
+
+assertThrows(IllegalStateException.class,
+    () -> stockDocumentService.handleConfirmDocument(1L));
+
+assertEquals(4, stock.getQuantityOnHand());
+verify(transactionRepository, never()).save(any());
+
+This checks the observed in-memory inventory state; it does not claim to verify durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The supplied mapping is Direct, the expected rejection and unchanged-inventory outcome are stated in TS-FR04-03, and the production method establishes the specific exception type used on the insufficient-stock path.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid09_exportGreaterThanStockIsRejected, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified for that category from the supplied context and within the defined scope; it is not proof of universal correctness. This review is based on the supplied source code and requirements and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

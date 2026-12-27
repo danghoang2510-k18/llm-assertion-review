@@ -1,0 +1,167 @@
+RUN: ChatGPT_P1_T09
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1a9d-8b58-83ec-a23d-8ef528f090d4
+Saved: 2026-12-12T09:59:13.191Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T09
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-02
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used: REVIEW_T09_P1.txt, containing the target test method and scaffold, StockDocumentService.java, relevant entity and DTO definitions, repository interfaces, enums, and exception definition. 
+REVIEW_T09_P1.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The test uses exact expected inventory quantities for both products. These assertions distinguish the required quantity updates from incorrect results. The alert synchronizations also verify the specific product IDs.
+
+	
+
+TS-FR03-02 requires each product's inventory to increase according to its corresponding detail. The test initializes quantities to 3 and 7, uses detail quantities of 2, and asserts results of 5 and 9. Test lines 336–351; helper lines 376–381. 
+REVIEW_T09_P1.txt
+ 
+REVIEW_T09_P1.txt
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies both inventory updates and both alert-synchronization interactions, but does not verify that the inbound inventory transactions are saved. Transaction saving is an explicitly stated UC-03/FR-03 expected outcome and is performed by the target method.
+
+	
+
+SRS UC-03 / FR-03 requires the inbound document and transaction to be saved. Production code calls transactionRepository.save(transaction) for each detail at lines 590–600. The target test contains no corresponding transaction repository verification. 
+REVIEW_T09_P1.txt
+ 
+REVIEW_T09_P1.txt
+ 
+REVIEW_T09_P1.txt
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts(), lines 345–350.
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Separate required outcome with no appropriate verification — saving the inventory transactions associated with the confirmed inbound document.
+
+Expected behavior and its source:
+
+SRS UC-03 / FR-03 states: Phiếu nhập và giao dịch được lưu; số lượng tồn tăng tương ứng.
+
+Its postcondition specifies that the inbound document, document details, and inbound transactions are saved.
+
+TS-FR03-02 specifies: Từng dòng chi tiết lưu đúng; tồn của mỗi sản phẩm tăng đúng theo dòng tương ứng.
+
+Exact code evidence:
+
+The target test invokes the confirmation method and checks the inventory quantities and alert synchronizations:
+
+Java
+stockDocumentService.handleConfirmDocument(1L);
+
+assertEquals(5, stock1.getQuantityOnHand());
+assertEquals(9, stock2.getQuantityOnHand());
+verify(lowStockAlertService).synchronizeForProduct(1L);
+verify(lowStockAlertService).synchronizeForProduct(2L);
+
+There is no verification of transactionRepository.
+
+In the production method, each detail produces an InventoryTransaction, which is submitted to the repository:
+
+Java
+InventoryTransaction transaction = new InventoryTransaction();
+transaction.setProduct(detail.getProduct());
+transaction.setDocumentDetail(detail);
+// ...
+transactionRepository.save(transaction);
+
+Production source: StockDocumentService#handleConfirmDocument, lines 590–600. 
+REVIEW_T09_P1.txt
+
+Concise explanation of why this is an issue: The test establishes that the in-memory inventory quantities increase correctly for both products, but it does not establish that the corresponding inbound transactions are submitted for saving. Transaction saving is an explicit expected outcome in UC-03 / FR-03 and occurs within the responsibility of the tested method. The absence of a verification therefore leaves a separate required outcome unchecked. Because the repository is mocked, a Mockito verification would establish invocation, not durable database persistence.
+
+Concrete improvement suggestion: Capture the saved transactions and verify that transactionRepository.save(...) is invoked twice, with the captured transactions corresponding to products 1 and 2. For example:
+
+Java
+ArgumentCaptor<InventoryTransaction> captor =
+    ArgumentCaptor.forClass(InventoryTransaction.class);
+
+verify(transactionRepository, times(2)).save(captor.capture());
+
+assertEquals(
+    Set.of(1L, 2L),
+    captor.getAllValues().stream()
+        .map(transaction -> transaction.getProduct().getId())
+        .collect(Collectors.toSet())
+);
+
+This checks that a transaction for each product is submitted for saving without claiming that a real database transaction has committed.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The package supplies the direct requirement mapping, exact expected-result excerpts, target test implementation, relevant test-class scaffold, production method, and necessary repository and entity definitions. These sources support defensible decisions for both categories.
+
+E. SCOPE STATEMENT
+
+This review covers only T09, specifically function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts(), and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified from the supplied context and within the defined scope; it is not proof of universal correctness.
+
+This is a source-code review only. It does not validate production behavior by executing the test or establish actual database persistence.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

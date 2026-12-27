@@ -1,0 +1,141 @@
+RUN: Gemini_P2_T04
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T09:35:58.772Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T04
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (ConfirmCreateUpdateSubmitCases) — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 247–255)
+
+Target test method: function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 110–180)
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T04.txt (SRS UC-03 / FR-03, UC-04 / FR-04, and TS-FR03-03 excerpts)
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	The test asserts assertThrows(Exception.class, ...) when inventory is missing, which is overly broad and cannot distinguish the deliberate domain rejection (IdInvalidException) from unrelated runtime defects (such as an unexpected NullPointerException).	StockDocumentServiceTest.java line 253; StockDocumentService.java lines 124–125 (IdInvalidException); TS-FR03-03 ("Từ chối ghi nhận"); UC-04 / FR-04 ("hệ thống thông báo lỗi").
+Assertion Completeness	1	While the test verifies that an exception is thrown and no transaction is saved, it does not verify the separate required outcome that the stock document is not recorded—specifically that document.getStatus() remains StockDocumentStatusEnum.PENDING_CHECK instead of advancing to RECORDED or COMPLETED.	StockDocumentServiceTest.java lines 250–254; StockDocumentService.java lines 113, 130, 176; UC-04 / FR-04 ("không ghi nhận phiếu"); TS-FR03-03 ("Từ chối ghi nhận").
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, line 253
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Existing assertion assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L)); uses the top-level Exception.class type rather than the specific rejection exception type.
+
+Expected behavior and its source (SRS Use Case/FR, Test Specification ID, or other approved source):
+
+TS-FR03-03: "Điều kiện: Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại. | Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn." (Reject recording when referencing a non-existent object.)
+
+UC-04 / FR-04 (Luồng thay thế): "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."
+
+StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 124–125): explicitly throws IdInvalidException when inventoryRepository.findByProductIdForUpdate(productId) returns Optional.empty().
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, line 253):
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Production (StockDocumentService.java, lines 124–125):
+Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+    .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+
+Concise explanation of why this is an issue: Asserting Exception.class passes for any checked or unchecked exception, including unintended defects such as NullPointerException or wrong validation exceptions (IllegalStateException), rather than verifying the specific IdInvalidException thrown on the missing-inventory rejection path.
+
+Concrete improvement suggestion: Replace Exception.class with IdInvalidException.class:
+assertThrows(IdInvalidException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction, lines 250–255
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: Missing verification that document.getStatus() remains unchanged at StockDocumentStatusEnum.PENDING_CHECK (not recorded) after confirmation is rejected.
+
+Expected behavior and its source (SRS Use Case/FR, Test Specification ID, or other approved source):
+
+UC-04 / FR-04 (Luồng thay thế): "Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu." (System reports an error and does not record the document.)
+
+TS-FR03-03: "Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn." (Reject recording.)
+
+StockDocumentService#handleConfirmDocument (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 113, 130, 176): a document enters in StockDocumentStatusEnum.PENDING_CHECK and is mutated in memory to StockDocumentStatusEnum.RECORDED (line 130) and StockDocumentStatusEnum.COMPLETED (line 176) when confirmation proceeds. (Note: no Inventory entity exists in this test because findByProductIdForUpdate(1L) returns Optional.empty(), so inventory quantity mutation is not applicable, whereas document is instantiated in memory.)
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, lines 250–255):
+
+Java
+StockDocument document = pendingDocument(StockDocumentTypeEnum.EXPORT, null, product(1, ProductStatusEnum.ACTIVE, 1));
+stubPendingDocument(document);
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.empty());
+assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+
+Production (StockDocumentService.java, lines 124–130):
+
+Java
+Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+    .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+
+lockedInventories.put(productId, inventory);
+}
+
+document.setStatus(StockDocumentStatusEnum.RECORDED);
+
+
+Concise explanation of why this is an issue: The test verifies that an exception is thrown and that transactionRepository.save(...) is never called, but it never checks that the in-memory StockDocument status remained StockDocumentStatusEnum.PENDING_CHECK. If document.setStatus(StockDocumentStatusEnum.RECORDED) were moved before the inventory lookup, the test would still pass despite mutating the document to RECORDED.
+
+Concrete improvement suggestion: Assert that document.getStatus() remains StockDocumentStatusEnum.PENDING_CHECK after the expected exception is thrown:
+assertEquals(StockDocumentStatusEnum.PENDING_CHECK, document.getStatus());
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target unit-test method com.lekhoi.smart_warehouse.service.StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction and evaluates only Assertion Specificity and Assertion Completeness within the supplied context. A label of 0 indicates only that no issue was identified from the supplied sources and defined scope, and is not proof of universal correctness. This is a static source-code review and does not validate production or test behavior by executing the test suite.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=1

@@ -1,0 +1,67 @@
+RUN: Gemini_P2_T13
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T10:04:32.486Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T13
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 425–435)
+
+Target test method: function18_utcid08_rejectsMissingOrInactiveProduct
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleCreateDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03, UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–163, 425–435, 548)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 44–72, 253–314)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	0	Both assertThrows assertions check the exact specific exception types deliberately thrown by StockDocumentService#applyDraftData for missing (IdInvalidException.class) and non-ACTIVE (IllegalStateException.class) products, distinguishing these rejections from unrelated failures. The negative persistence verification verify(documentRepository, never()).saveAndFlush(any()) uses never() with any() to confirm that no document is saved on either rejection path.	StockDocumentServiceTest.java lines 430, 433, 434; StockDocumentService.java lines 70, 293–298 (IdInvalidException, IllegalStateException, documentRepository.saveAndFlush); UC-04 / FR-04 Luồng thay thế ("Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu."); TS-FR03-03 ("Từ chối ghi nhận").
+Assertion Completeness	0	Within handleCreateDocument's responsibility (creating a DRAFT document without touching inventory or transactions, which are handled later in handleConfirmDocument), the test verifies all required observable outcomes for both branches: rejection of a missing product (line 430), rejection of an INACTIVE product (line 433), and absence of document persistence via verify(documentRepository, never()).saveAndFlush(any()) (line 434). Although TS-FR03-03 targets import documents (FR-03) while the test uses StockDocumentTypeEnum.EXPORT, UC-04 / FR-04 covers invalid export data and aligns on rejecting and not recording the document.	StockDocumentServiceTest.java lines 427–435; StockDocumentService.java lines 56–72, 111–180, 293–298; UC-04 / FR-04 Tiêu chí kiểm thử & Luồng thay thế ("không ghi nhận nếu dữ liệu không hợp lệ hoặc thiếu tồn", "hệ thống thông báo lỗi và không ghi nhận phiếu."); UC-03 / FR-03 Luồng thay thế; TS-FR03-03 ("Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.").
+
+C. FINDINGS
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+This review covers only the target test method StockDocumentServiceTest#function18_utcid08_rejectsMissingOrInactiveProduct and the two assertion-quality dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates that no issue was identified from the supplied context and within the defined review scope, and is not proof that the test is universally correct. This review is based strictly on static inspection of the supplied source and requirements and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=0; Completeness=0

@@ -1,0 +1,115 @@
+RUN: Gemini_P1_T16
+Site: gemini.google.com | Mode: Tro giup hang ngay - 4 Hydrogen | Thinking level: Cao | Temporary chat
+Saved: 2026-12-12T11:19:30.956Z
+
+Gemini đã nói
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T16
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 763–782)
+
+Target test method: function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 (Lập phiếu nhập kho) / FR-03
+
+Test Specification ID(s): TS-FR03-03
+
+Requirement mapping status (Direct / Partial / No direct mapping / Conflict): Partial
+
+Source snapshot/commit (if supplied): local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java (lines 1–58, 723–782)
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java (lines 1–382)
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java
+
+Supplied SRS (UC-03 / FR-03) and Test Specification (TS-FR03-03) excerpts in REVIEW_INPUT_T16.txt
+
+B. CATEGORY CLASSIFICATION
+
+Category	Label (0/1/U)	Concise rationale	Evidence / expected-behavior source
+Assertion Specificity	1	The rejection check uses assertThrows(Exception.class, ...), which is overly broad and would pass even if handleUpdateDraft failed due to an unrelated defect (such as NullPointerException or IllegalArgumentException) instead of the deliberate IllegalStateException thrown when a supplier is not ACTIVE.	StockDocumentServiceTest.java line 777; StockDocumentService.java lines 74–89 and 274–276 (IllegalStateException("Supplier is not active")); UC-03 / FR-03 ("Luồng thay thế: Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa."); TS-FR03-03 ("Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn.")
+Assertion Completeness	U	The requirement mapping is Partial: UC-03 / FR-03 and TS-FR03-03 specify outcomes for recording/confirming an import document (creating transactions and updating inventory) and missing/non-existent supplier or product references, whereas handleUpdateDraft only updates a DRAFT document (StockDocumentStatusEnum.DRAFT) without touching transactions or inventory. No SRS requirement, Test Specification, or approved method contract for draft updates (handleUpdateDraft / Function 19) is supplied to define which draft fields or interactions must be verified.	REVIEW_INPUT_T16.txt Section [2] (Mapping status: Partial, UC-03 / FR-03, TS-FR03-03, Any additional approved acceptance criteria or method contract: None supplied); StockDocumentService.java lines 74–89 (handleUpdateDraft), 111–180 (handleConfirmDocument), and 253–314 (applyDraftData); StockDocumentServiceTest.java lines 763–782
+
+C. FINDINGS
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.AdditionalCases#function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation, line 777
+
+Existing assertion/verification that is too weak OR separate required outcome with no appropriate verification: assertThrows(Exception.class, () -> stockDocumentService.handleUpdateDraft(request)); asserts the overly general Exception.class rather than the specific IllegalStateException thrown on the inactive-supplier rejection path.
+
+Expected behavior and its source: Reject an IMPORT document update when the referenced supplier is not ACTIVE (SupplierStatusEnum.INACTIVE) by throwing IllegalStateException. Sources:
+
+UC-03 / FR-03: "Luồng thay thế: Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa."
+
+TS-FR03-03: "Kết quả mong đợi: Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn."
+
+Production contract in src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java, lines 85 and 274–276 (applyDraftData invoked by handleUpdateDraft)
+
+Exact code evidence:
+
+Test (StockDocumentServiceTest.java, lines 777–781):
+
+Java
+assertThrows(Exception.class, () -> stockDocumentService.handleUpdateDraft(request));
+assertEquals("OLD", draft.getDocumentCode());
+assertEquals(StockDocumentTypeEnum.EXPORT, draft.getDocumentType());
+verify(productRepository, never()).findById(any());
+verify(documentRepository, never()).flush();
+
+
+Production (StockDocumentService.java, lines 274–276):
+
+Java
+if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+    throw new IllegalStateException("Supplier is not active");
+}
+
+
+Concise explanation of why this is an issue: Catching Exception.class accepts any checked or unchecked exception, so the test would still pass if handleUpdateDraft threw an unrelated NullPointerException, IllegalArgumentException, or IdInvalidException instead of rejecting the inactive supplier via IllegalStateException.
+
+Concrete improvement suggestion: Replace assertThrows(Exception.class, () -> stockDocumentService.handleUpdateDraft(request)); at line 777 with:
+
+Java
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleUpdateDraft(request));
+
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+Item 1:
+
+What is unclear, missing, or conflicting: The requirement mapping is Partial, and no SRS Use Case, Functional Requirement, Test Specification, or approved method contract is supplied for updating a draft stock document (StockDocumentService#handleUpdateDraft, labeled Function19 · UTCID07 in the test). The supplied requirements (UC-03 / FR-03 and TS-FR03-03) describe recording an import document ("Lập phiếu nhập kho") and specify "Từ chối ghi nhận; dữ liệu không hợp lệ không tạo giao dịch và không làm thay đổi tồn" for "Thiếu nhà cung cấp/sản phẩm hoặc tham chiếu đến đối tượng không tồn tại". However, in StockDocumentService, creating InventoryTransaction records and updating Inventory occur only in handleConfirmDocument (lines 111–180), whereas handleUpdateDraft (lines 74–89) only updates a DRAFT document (StockDocumentStatusEnum.DRAFT) and flushes documentRepository. Furthermore, TS-FR03-03 specifies missing or non-existent supplier/product references rather than an INACTIVE supplier.
+
+Which category is affected: Assertion Completeness (U).
+
+Why it prevents a defensible decision: Because handleUpdateDraft is not responsible for inventory or transaction updates and no draft-update specification is supplied, there is no authoritative source establishing which specific draft-entity fields (supplier, documentDate, note, details) or collaborator non-interactions must be verified when rejecting a draft update due to an INACTIVE supplier. Judging the existing assertions (documentCode, documentType, productRepository.findById, documentRepository.flush) as complete (0) or incomplete (1) would require inferring undocumented draft-update requirements from a partial mapping.
+
+Which exact source or clarification would resolve it: The SRS Use Case / Functional Requirement and mapped Test Specification (e.g., Function 19 / UTCID07 test specification or approved method contract) explicitly covering handleUpdateDraft when updating a draft import document with an INACTIVE supplier.
+
+E. SCOPE STATEMENT
+This review covers only the single target test method StockDocumentServiceTest.AdditionalCases#function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation (src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 763–782) and evaluates only the two defined dimensions: Assertion Specificity and Assertion Completeness. A label of 0 indicates only that no issue was identified from the supplied context within this defined scope and is not proof that the test is universally correct. This is a static source-code review only and does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+FINAL_LABELS: Specificity=1; Completeness=U

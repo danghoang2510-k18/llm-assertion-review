@@ -1,0 +1,203 @@
+RUN: ChatGPT_P2_T19
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d3440-fa34-83ec-9dc8-40baf4012eff
+Saved: 2026-12-12T11:48:38.003Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T19
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment()
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleConfirmStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-02; TS-FR09-05
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StocktakeRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+1
+
+	
+
+verify(transactionRepository).save(any()) verifies that a save call occurs but accepts any transaction object. It does not establish that the adjustment has the correct transaction type or quantity values for the negative discrepancy.
+
+	
+
+UC-09 / FR-09 requires recording an adjustment transaction; TS-FR09-02 requires the discrepancy to be calculated correctly. Production method sets ADJUSTMENT, quantityBefore, quantityAfter, and quantityChange.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify the separate required outcome that inventory decreases to the actual counted quantity after confirmation.
+
+	
+
+UC-09 postcondition: “lượng tồn cập nhật theo kết quả đã duyệt”; TS-FR09-02: “tồn giảm theo chính sách điều chỉnh.” The test initializes inventory to 10 but does not inspect its quantity after confirmation.
+
+C. FINDINGS
+F1
+
+Finding ID: F1
+
+Category: Specificity
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.ConfirmCases, method function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment(), line 134.
+
+Existing assertion/verification that is too weak:
+
+Java
+verify(transactionRepository).save(any());
+
+Expected behavior and its source:
+
+UC-09 / FR-09 requires calculating the difference between actual and system quantities and recording an adjustment transaction.
+
+TS-FR09-02 specifies: “Chênh lệch được tính đúng; sau xác nhận hợp lệ, tồn giảm theo chính sách điều chỉnh.”
+
+TS-FR09-05 specifies: “Có bản ghi truy vết điều chỉnh nếu thiết kế lưu lịch sử như yêu cầu dữ liệu.”
+
+Exact code evidence:
+
+Test input:
+
+Java
+Stocktake stocktake = stocktake(8, 10);
+Inventory inventory = inventory(stocktake.getDetails().get(0).getProduct(), 10);
+
+Production method:
+
+Java
+transaction.setTransactionType(InventoryTransactionTypeEnum.ADJUSTMENT);
+transaction.setQuantityBefore(before);
+transaction.setQuantityAfter(actual);
+transaction.setQuantityChange(difference);
+transactionRepository.save(transaction);
+
+For this scenario, the expected adjustment represents a change from 10 to 8, with a difference of -2.
+
+Why this is an issue: any() accepts any transaction argument. Consequently, the verification would still pass if the saved transaction had an incorrect transaction type, incorrect before/after quantities, or an incorrectly calculated quantity change. The existing verification confirms invocation but does not establish the correctness of the adjustment.
+
+Concrete improvement suggestion: Capture the argument passed to transactionRepository.save(...) using ArgumentCaptor<InventoryTransaction> and assert that its transaction type is ADJUSTMENT, quantityBefore is 10, quantityAfter is 8, and quantityChange is -2.
+
+F2
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.ConfirmCases, method function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment(), lines 128–134.
+
+Separate required outcome with no appropriate verification: The inventory quantity must decrease to the actual counted quantity after successful confirmation.
+
+Expected behavior and its source:
+
+UC-09 postcondition: “Kết quả kiểm kê và giao dịch điều chỉnh được lưu; lượng tồn cập nhật theo kết quả đã duyệt.”
+
+TS-FR09-02: “tồn giảm theo chính sách điều chỉnh.”
+
+Exact code evidence:
+
+The test initializes inventory with quantity 10:
+
+Java
+Inventory inventory = inventory(stocktake.getDetails().get(0).getProduct(), 10);
+
+It invokes confirmation and verifies only the transaction repository:
+
+Java
+stocktakeService.handleConfirmStocktake(2L);
+
+verify(transactionRepository).save(any());
+
+The production method updates the inventory object:
+
+Java
+inventory.setQuantityOnHand(actual);
+
+Why this is an issue: The test does not inspect the inventory after confirmation. A transaction save invocation alone does not establish that the inventory quantity was updated to the actual count. This is a separate required outcome from recording the adjustment transaction.
+
+Concrete improvement suggestion: After confirmation, add:
+
+Java
+assertEquals(8, inventory.getQuantityOnHand());
+
+This verifies the in-memory inventory update in this unit-test execution; it does not establish durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The supplied SRS, directly mapped Test Specification excerpts, target test method, relevant production method, and related entity/repository definitions provide sufficient evidence to assess both categories. The test uses mocked repositories and no database, so the review does not interpret Mockito verification as proof of a committed database transaction.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment(), and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means no issue was identified from the supplied context and is not proof of universal correctness. This review evaluates the supplied source code and expected-behavior evidence; it does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=1; Completeness=1

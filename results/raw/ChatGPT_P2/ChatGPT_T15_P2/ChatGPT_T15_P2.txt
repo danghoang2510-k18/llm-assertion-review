@@ -1,0 +1,144 @@
+RUN: ChatGPT_P2_T15
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d305a-7814-83ec-9e96-4fdc4a91a357
+Saved: 2026-12-12T11:31:56.292Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T15
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function19_utcid01_updatesDraftAndReplacesDetails
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleUpdateDraft
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03; UC-04 / FR-04
+
+Test Specification ID(s): TS-FR03-02
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+REVIEW_INPUT_T15.txt — supplied within the attached review package, including the SRS and Test Specification excerpts.
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java
+
+Relevant stock-document and product status/type enums.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+U
+
+	
+
+The existing assertions precisely check the returned DRAFT status, detail count, and quantity. However, the supplied requirements do not establish the expected outcomes for updating a draft document. TS-FR03-02 describes a different scenario involving multiple valid product lines and inventory increases. Therefore, the available evidence is insufficient to determine whether the existing checks are sufficiently specific for this target scenario.
+
+	
+
+Test method, lines 446–456; SRS UC-03/FR-03 and UC-04/FR-04; TS-FR03-02. The mapping is explicitly Partial, and no dedicated draft-update TS row is supplied.
+
+
+
+
+Assertion Completeness
+
+	
+
+U
+
+	
+
+The test checks some observable results of the draft update, but the supplied requirements do not define the complete expected result of that operation. Consequently, it is not possible to establish whether another required draft-update outcome is missing. Inventory increases cannot be treated as a missing assertion because the target method updates a draft rather than confirming a stock transaction.
+
+	
+
+Test method, lines 446–456; StockDocumentService#handleUpdateDraft, lines 74–89; StockDocumentService#handleConfirmDocument, lines 110–179; SRS UC-03/UC-04 and TS-FR03-02.
+
+C. FINDINGS
+
+No issue detected within the supplied context and defined scope.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. No dedicated Test Specification for updating a DRAFT document
+
+What is unclear: The package explicitly states that updating a DRAFT document is not described by a dedicated Test Specification row. TS-FR03-02 instead specifies: “Phiếu có nhiều dòng sản phẩm hợp lệ. | Kết quả mong đợi: Từng dòng chi tiết lưu đúng; tồn của mỗi sản phẩm tăng đúng theo dòng tương ứng.”
+
+Categories affected: Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: The target method tests updating an existing DRAFT document, but the supplied Test Specification does not establish the expected result for that operation. It is therefore unclear which document attributes and detail outcomes must be verified, or whether the existing assertions cover the required outcomes.
+
+Source or clarification needed: A dedicated Test Specification condition and expected result for updating a DRAFT document, including the required document and detail outcomes.
+
+2. Partial mapping and scenario mismatch
+
+What is unclear: The mapped TS-FR03-02 condition concerns multiple valid product lines and expects corresponding inventory increases. The target test instead supplies one detail with quantity 4, uses StockDocumentTypeEnum.EXPORT, and invokes handleUpdateDraft.
+
+Categories affected: Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: The target scenario does not match the stated multi-line condition. Furthermore, the inventory-increase expectation cannot automatically be applied to this method. The production flow places inventory changes in handleConfirmDocument, whereas handleUpdateDraft applies draft data and calls documentRepository.flush(). Requiring inventory assertions here would therefore extend the target method's responsibility without supporting evidence.
+
+Source or clarification needed: An explicit mapping clarification establishing whether TS-FR03-02 applies to draft updates, or a separate Test Specification for the target operation. The relevant production boundaries are StockDocumentService#handleUpdateDraft and StockDocumentService#handleConfirmDocument.
+
+3. SRS does not define the expected draft-update outcomes
+
+What is unclear: SRS UC-03 and UC-04 describe recording inbound and outbound stock documents, including saving the document and transaction and updating inventory. The supplied excerpts do not specifically define the expected behavior when editing an existing DRAFT document.
+
+Categories affected: Assertion Specificity and Assertion Completeness.
+
+Why it prevents a defensible decision: The SRS excerpts do not establish which draft-update fields or state changes are mandatory. The test name and method implementation indicate the test's intent but cannot independently establish undocumented business requirements.
+
+Source or clarification needed: An applicable SRS requirement or approved acceptance criterion defining the expected behavior of updating a DRAFT stock document.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function19_utcid01_updatesDraftAndReplacesDetails, and the two defined dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means no issue was identified from the supplied context and is not proof of universal correctness. Label U indicates that the supplied evidence is insufficient to make a defensible classification.
+
+This review is based on source-code inspection only. It does not validate production behavior by executing the test.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=U; Completeness=U

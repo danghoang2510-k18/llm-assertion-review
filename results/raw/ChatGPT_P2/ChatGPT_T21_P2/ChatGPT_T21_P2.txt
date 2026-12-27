@@ -1,0 +1,206 @@
+RUN: ChatGPT_P2_T21
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d362f-6ae8-83ec-b338-308b26c09fcc
+Saved: 2026-12-12T11:57:20.586Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID: T21
+
+Module: Stocktake
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StocktakeServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java
+
+Target test method: function02_utcid11_multipleLinesAdjustsEachProduct
+
+Production class/method: com.lekhoi.smart_warehouse.service.StocktakeService#handleConfirmStocktake
+
+SRS Use Case / Functional Requirement ID(s): UC-09 — Kiểm kê và điều chỉnh tồn kho; FR-09
+
+Test Specification ID(s): TS-FR09-01, TS-FR09-02
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+REVIEW_INPUT_T21.txt
+
+StocktakeServiceTest.java
+
+StocktakeService.java
+
+Inventory.java
+
+InventoryTransaction.java
+
+Stocktake.java
+
+StocktakeDetail.java
+
+Product.java
+
+InventoryRepository.java
+
+InventoryTransactionRepository.java
+
+StocktakeRepository.java
+
+StocktakeStatusEnum.java
+
+InventoryTransactionTypeEnum.java
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The existing inventory assertions compare the resulting quantities against exact expected values (12 and 6). They precisely verify the inventory increases in the two configured cases. No weakness in the precision of the existing assertions was identified.
+
+	
+
+StocktakeServiceTest.java, lines 247–248; SRS UC-09/FR-09; TS-FR09-01.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test does not verify that adjustment transactions are saved for the changed products, although transaction recording is explicitly required. Additionally, the mapped TS-FR09-02 decrease scenario is not exercised: both configured products have actual quantities greater than their system quantities.
+
+	
+
+SRS UC-09/FR-09, particularly the adjustment-transaction traceability constraint; TS-FR09-01 and TS-FR09-02; StocktakeServiceTest.java, lines 235–248.
+
+C. FINDINGS
+F1 — Missing verification of required adjustment transactions
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, class StocktakeServiceTest.ConfirmCases, method function02_utcid11_multipleLinesAdjustsEachProduct(), lines 245–251.
+
+Existing assertion/verification or missing verification: The test verifies the resulting inventory quantities and low-stock synchronization calls, but does not verify the corresponding adjustment-transaction repository interactions.
+
+Expected behavior and its source:
+
+SRS UC-09 / FR-09 states: “lưu kết quả kiểm kê và giao dịch điều chỉnh, cập nhật tồn và thông báo kết quả.”
+
+The business constraint explicitly states: “mọi thay đổi tồn kho cần có giao dịch điều chỉnh để truy vết.”
+
+Both configured products have non-zero inventory differences, so both require adjustment transactions.
+
+Exact code evidence:
+
+Target test:
+
+Java
+assertEquals(12, firstInventory.getQuantityOnHand());
+assertEquals(6, secondInventory.getQuantityOnHand());
+verify(lowStockAlertService).synchronizeForProduct(1L);
+verify(lowStockAlertService).synchronizeForProduct(2L);
+
+Production method, StocktakeService#handleConfirmStocktake:
+
+Java
+transaction.setTransactionType(InventoryTransactionTypeEnum.ADJUSTMENT);
+transaction.setQuantityBefore(before);
+transaction.setQuantityAfter(actual);
+transaction.setQuantityChange(difference);
+
+inventory.setQuantityOnHand(actual);
+transactionRepository.save(transaction);
+
+Why this is an issue: The two quantity assertions establish the correct in-memory inventory values, but they do not establish that the required adjustment transactions were submitted for saving. The transaction-recording requirement is a separate expected outcome from updating inventory quantities. The test has a mocked InventoryTransactionRepository, making its save interactions an appropriate verification target.
+
+Concrete improvement suggestion: Use an ArgumentCaptor<InventoryTransaction> to capture the transactions passed to transactionRepository.save(...). Verify that an adjustment transaction is saved for each changed product and check the relevant transaction fields, including product, transaction type, quantity before, quantity after, and quantity change. Such a mock verification establishes the repository interaction, not durable database persistence.
+
+F2 — Missing verification of the mapped stock-decrease scenario
+
+Finding ID: F2
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, method function02_utcid11_multipleLinesAdjustsEachProduct(), lines 230–248.
+
+Existing assertion/verification or missing verification: The test verifies two inventory increases but does not exercise or verify an inventory decrease.
+
+Expected behavior and its source:
+
+TS-FR09-01 specifies the scenario in which actual quantity exceeds system quantity and inventory increases after valid confirmation.
+
+TS-FR09-02 specifies the scenario in which actual quantity is lower than system quantity and inventory decreases after valid confirmation.
+
+The supplied mapping identifies both specifications as primary Test Specification IDs for this target method.
+
+Exact code evidence:
+
+First product:
+
+Java
+Stocktake stocktake = stocktake(12, 10);
+
+Second product:
+
+Java
+second.setQuantitySystem(4);
+second.setQuantityActual(6);
+second.setQuantityDifference(2);
+
+Result assertions:
+
+Java
+assertEquals(12, firstInventory.getQuantityOnHand());
+assertEquals(6, secondInventory.getQuantityOnHand());
+
+Why this is an issue: Both configured scenarios have actual quantities greater than their corresponding system quantities: 12 > 10 and 6 > 4. Consequently, both result assertions verify increases. Neither verifies the distinct decrease behavior required by TS-FR09-02.
+
+Concrete improvement suggestion: Include a stocktake detail with an actual quantity lower than its system quantity, calculate its corresponding negative difference, and assert that the inventory quantity decreases to the recorded actual quantity after confirmation.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+The supplied SRS excerpt, mapped Test Specifications, target test method, relevant test-class scaffold, production method, and related repository/entity definitions provide sufficient evidence to assess both categories. The mapping is explicitly marked Direct, and no SRS/Test Specification conflict is identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function02_utcid11_multipleLinesAdjustsEachProduct(), and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+Label 0 means that no issue was identified for the category from the supplied context and within the defined scope. It does not prove that the test is universally correct.
+
+This review is based on source-code inspection only. It does not validate production behavior by executing the test, establish actual database persistence, or confirm transaction durability.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

@@ -1,0 +1,194 @@
+RUN: ChatGPT_P2_T05
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d173c-1350-83ec-9249-73aedc46c657
+Saved: 2026-12-12T09:45:19.749Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T05
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid08_negativeCurrentInventoryIsRejected
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 / FR-03 (import scenario). UC-04 / FR-04 is also supplied in the mapping but concerns export and is not directly applicable to this target method.
+
+Test Specification ID(s): TS-FR03-05; TS-FR04-03 (the latter concerns export exceeding available stock and is not directly applicable).
+
+Requirement mapping status: Partial
+
+Source snapshot/commit: Local research snapshot (base commit ea02bf9)
+
+Context files actually used:
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java
+
+src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java
+
+src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java
+
+Relevant stock-document, inventory-transaction, product, and supplier enums.
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+The exception assertion checks the specific IllegalStateException deliberately thrown for negative inventory. It is sufficiently precise to distinguish the intended rejection from unrelated exception types. The Mockito verification precisely checks that no transaction save is invoked.
+
+	
+
+Test lines 264–265; StockDocumentService.handleConfirmDocument, lines 136–140 and 159–169. TS-FR03-05 provides the related no-partial-update expectation.
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies rejection and absence of a transaction save, but does not verify that inventory remains unchanged or that the document and details are not left partially updated. These are separate expected outcomes under TS-FR03-05.
+
+	
+
+TS-FR03-05: “Không để phiếu/chi tiết/giao dịch/tồn kho ở trạng thái cập nhật một phần.” Test lines 263–265; production method lines 130 and 136–169.
+
+REVIEW_T05_P2.txt
+C. FINDINGS
+
+Assertion Specificity
+
+No issue detected within the supplied context and defined scope.
+
+Finding F1
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases#function01_utcid08_negativeCurrentInventoryIsRejected, lines 259–266.
+
+Existing assertion/verification or missing outcome: The test checks that an exception is thrown and that transactionRepository.save(...) is never invoked. It does not separately verify that the inventory quantity remains unchanged or that the document-related state is not partially updated.
+
+Expected behavior and its source:
+
+TS-FR03-05: For an error occurring before saving is complete, the expected result is “Không để phiếu/chi tiết/giao dịch/tồn kho ở trạng thái cập nhật một phần.”
+
+SRS UC-03 / FR-03: The import-document workflow includes saving the document, details, and transaction and updating inventory.
+
+Exact code evidence:
+
+Target test:
+
+Java
+when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory(p, -1)));
+assertThrows(IllegalStateException.class, () -> stockDocumentService.handleConfirmDocument(1L));
+verify(transactionRepository, never()).save(any());
+
+Production method:
+
+Java
+document.setStatus(StockDocumentStatusEnum.RECORDED);
+
+int before = inventory.getQuantityOnHand();
+int quantity = detail.getQuantity();
+
+if (before < 0) {
+    throw new IllegalStateException("Invalid inventory quantity for product: " + productId);
+}
+
+// ...
+
+inventory.setQuantityOnHand(after);
+
+// ...
+
+transactionRepository.save(transaction);
+
+The production method sets the document status to RECORDED before checking whether the inventory quantity is negative. The inventory mutation and transaction save occur later.
+
+Explanation: verify(transactionRepository, never()).save(any()) establishes only that the mocked transaction repository's save method was not invoked. It does not verify the separate requirement that inventory remains unchanged or that document and detail state is not left partially updated. The test also creates the Inventory directly inside the stubbing expression, so it does not retain a reference for a subsequent state assertion. In addition, the unit-test setup uses @InjectMocks and mocked repositories without a database or real transaction boundary, so it cannot establish transactional rollback of persisted document state.
+
+Concrete improvement suggestion: Retain the inventory object in a local variable before stubbing and assert that its quantityOnHand remains -1 after the exception. To verify the complete TS-FR03-05 rollback expectation for document and detail state, add transaction-enabled integration coverage that checks the persisted state after the failed confirmation. Retain the existing verify(transactionRepository, never()).save(any()) verification.
+
+REVIEW_T05_P2.txt
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+1. Scenario-specific requirement ambiguity
+
+What is unclear: No supplied Test Specification row explicitly describes an import document with negative current inventory. TS-FR04-03 addresses exporting more than available stock, while TS-FR03-05 describes failures before saving is complete more generally. SRS UC-03 / FR-03 states that quantities must meet system constraints but does not explicitly define the negative-current-inventory condition.
+
+Category affected: Assertion Specificity and interpretation of the scenario's expected business behavior.
+
+Why it matters: The supplied requirements do not independently establish a specific business rule for this exact negative-inventory import scenario. Nevertheless, the production method explicitly throws IllegalStateException for this condition, permitting assessment of the existing exception assertion's specificity under the supplied review rules.
+
+Source or clarification needed: An approved acceptance criterion or Test Specification entry explicitly defining the expected handling of negative current inventory during import confirmation.
+
+2. Transactional rollback is not exercised
+
+What is missing: The supplied test context has mocked repositories and no database or real transaction setup.
+
+Category affected: Assertion Completeness.
+
+Why it matters: TS-FR03-05 covers the absence of partially updated document, detail, transaction, and inventory state. The current unit-test setup cannot establish whether database changes are rolled back when handleConfirmDocument throws.
+
+Source or clarification needed: A transaction-enabled integration test or explicit transaction-test configuration that verifies the persisted document, detail, and inventory state after a failed confirmation.
+
+The Completeness label remains 1 because the missing verification of unchanged inventory is independently supported by TS-FR03-05, even though persisted rollback cannot be established by this unit-test setup.
+
+REVIEW_T05_P2.txt
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid08_negativeCurrentInventoryIsRejected, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test or establish actual database transaction and rollback behavior.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1

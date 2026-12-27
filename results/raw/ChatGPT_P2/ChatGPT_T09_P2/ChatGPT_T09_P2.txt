@@ -1,0 +1,158 @@
+RUN: ChatGPT_P2_T09
+Site: chatgpt.com | Plan: Go | Think ON | Temporary chat + Unpersonalized
+URL: /c/6b1d1aff-b4f8-83ec-8787-12273aa6b2d9
+Saved: 2026-12-12T10:00:49.506Z
+
+A. TEST IDENTIFICATION
+
+Dataset Test ID (T01–T25): T09
+
+Module: Stock Document
+
+Test class and source file: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest — src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+Target test method: function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts
+
+Production class/method: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+SRS Use Case / Functional Requirement ID(s): UC-03 — Lập phiếu nhập kho; FR-03
+
+Test Specification ID(s): TS-FR03-02
+
+Requirement mapping status: Direct
+
+Source snapshot/commit: Local research snapshot, base commit ea02bf9
+
+Context files actually used:
+
+REVIEW_INPUT_T09.txt (provided within the uploaded review package)
+
+src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java
+
+src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java
+
+Related entity, DTO, repository, enum, and exception definitions supplied in the input package
+
+Supplied SRS excerpt for UC-03 / FR-03
+
+Supplied Test Specification excerpt TS-FR03-02
+
+Supplied Java, Spring Boot, JUnit, Mockito, and Gradle configuration
+
+B. CATEGORY CLASSIFICATION
+
+Category
+
+	
+
+Label (0/1/U)
+
+	
+
+Concise rationale
+
+	
+
+Evidence / expected-behavior source
+
+
+
+
+Assertion Specificity
+
+	
+
+0
+
+	
+
+Both inventory assertions compare the resulting quantities against exact expected values. Starting quantities are 3 and 7, and each document detail has quantity 2; therefore, the expected results are precisely 5 and 9. The alert-service verifications also specify the exact product IDs.
+
+	
+
+Test method lines 340–350; pendingDocument fixture lines 136–141; TS-FR03-02
+
+
+
+
+Assertion Completeness
+
+	
+
+1
+
+	
+
+The test verifies the inventory increase for both products but does not verify the separate required outcome that the incoming inventory transactions are saved. The SRS explicitly requires saving the import transactions, and this operation is within the target method's responsibility.
+
+	
+
+UC-03 / FR-03 postcondition; TS-FR03-02; StockDocumentService#handleConfirmDocument, production lines 157–169; target test lines 345–350
+
+C. FINDINGS
+F1 — Missing verification of inventory transaction saves
+
+Finding ID: F1
+
+Category: Completeness
+
+Exact location: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, class StockDocumentServiceTest.ConfirmCreateUpdateSubmitCases, method function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts, lines 345–350.
+
+Existing assertion/verification or missing outcome: The target test verifies both inventory quantities and both low-stock alert synchronization calls, but contains no verification of transactionRepository.save(...).
+
+Expected behavior and its source:
+
+SRS UC-03 / FR-03, hậu điều kiện:
+“Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu; tồn kho tăng theo số lượng đã ghi nhận.”
+
+TS-FR03-02, expected result:
+“Từng dòng chi tiết lưu đúng; tồn của mỗi sản phẩm tăng đúng theo dòng tương ứng.”
+
+The SRS explicitly identifies saving the incoming inventory transactions as a required outcome. The target production method performs this operation for each document detail.
+
+Exact code evidence:
+
+Target test:
+
+Java
+stockDocumentService.handleConfirmDocument(1L);
+
+assertEquals(5, stock1.getQuantityOnHand());
+assertEquals(9, stock2.getQuantityOnHand());
+verify(lowStockAlertService).synchronizeForProduct(1L);
+verify(lowStockAlertService).synchronizeForProduct(2L);
+
+Production method, StockDocumentService#handleConfirmDocument:
+
+Java
+InventoryTransaction transaction = new InventoryTransaction();
+transaction.setProduct(detail.getProduct());
+transaction.setDocumentDetail(detail);
+transaction.setTransactionType(document.getDocumentType() == StockDocumentTypeEnum.IMPORT
+    ? InventoryTransactionTypeEnum.IMPORT : InventoryTransactionTypeEnum.EXPORT);
+transaction.setQuantityBefore(before);
+transaction.setQuantityAfter(after);
+transaction.setQuantityChange(change);
+transaction.setCreatedBy(document.getCreatedBy());
+
+transactionRepository.save(transaction);
+
+Why this is an issue: The two quantity assertions establish the expected in-memory inventory changes. However, they do not establish that an inventory transaction was submitted to the transaction repository for each product. Saving incoming inventory transactions is a separate expected outcome under the SRS and is directly performed by the target method. Consequently, the test does not verify every relevant required outcome for this scenario.
+
+Concrete improvement suggestion: Add an ArgumentCaptor<InventoryTransaction> and verify that transactionRepository.save(...) is invoked twice. Inspect the captured transactions to confirm that each corresponds to the correct product and document detail, has transaction type IMPORT, and records the quantity movement corresponding to that detail. This verifies the mocked repository interactions; it does not establish durable database persistence.
+
+D. UNASSESSABLE ITEMS AND CONTEXT LIMITATIONS
+
+No material context limitation identified.
+
+E. SCOPE STATEMENT
+
+This review covers only the identified target test method, function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts, and the two specified dimensions: Assertion Specificity and Assertion Completeness.
+
+A label of 0 means that no issue was identified from the supplied context and within the defined scope. It is not proof that the test is universally correct.
+
+This review is based on the supplied source code and requirements. It does not validate production behavior by executing the test, and it does not establish actual database transaction commitment or durable persistence.
+
+F. LABEL SUMMARY
+
+FINAL_LABELS: Specificity=0; Completeness=1
