@@ -6,7 +6,7 @@ Thực nghiệm lấy 25 test JUnit 5/Mockito của hệ thống quản lý kho 
 
 ## Phần nào là bản gốc, phần nào là dựng lại
 
-Thư mục thực nghiệm ban đầu (chạy ngày 12/12/2026) đã bị xóa nhầm. Repo được phục hồi ngày 27/12/2026.
+
 
 | Thành phần | Tình trạng |
 |---|---|
