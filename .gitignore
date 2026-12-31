@@ -6,3 +6,7 @@ __pycache__/
 application-local.properties
 .env
 .env.*
+/check.json
+/dataset_plan.json
+/research/labels_vs_answer_key.csv
+/research/analysis/confusion.json

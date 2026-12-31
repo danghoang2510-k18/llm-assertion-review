@@ -1,0 +1,1080 @@
+REVIEW_INPUT_T18.txt
+
+[1. TEST IDENTIFICATION]
+- Dataset Test ID (T01–T25): T18
+- Module (Stock Document / Stocktake): Stocktake
+- Repository/project: smart-warehouse-management (Smart Warehouse Management System)
+- Git branch and commit/hash: local research snapshot (base commit ea02bf9)
+- Test class: com.lekhoi.smart_warehouse.service.StocktakeServiceTest
+- Target test method: function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment
+- Test source file and exact line range: src/test/java/com/lekhoi/smart_warehouse/service/StocktakeServiceTest.java, lines 106–122
+- Production class/method under test: com.lekhoi.smart_warehouse.service.StocktakeService#handleConfirmStocktake
+
+[2. REQUIREMENT MAPPING]
+- Mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+- Primary SRS Use Case(s), Functional Requirement(s) and exact excerpts:
+- UC-09: Kiểm kê và điều chỉnh tồn kho (SRS, Bảng mô tả Use Case) / FR-09 — Tiêu chí kiểm thử: Tính chênh lệch giữa tồn hệ thống và số đếm; lưu điều chỉnh sau xác nhận hợp lệ.
+    • Mô tả: So sánh số lượng thực tế với số lượng hệ thống, tính chênh lệch và ghi nhận giao dịch điều chỉnh sau xác nhận.
+    • Hậu điều kiện: Kết quả kiểm kê và giao dịch điều chỉnh được lưu; lượng tồn cập nhật theo kết quả đã duyệt.
+    • Luồng chính (bước 3–6): Hệ thống truy vấn lượng tồn hệ thống. Hệ thống kiểm tra số đếm và tính chênh lệch. Hiển thị tồn hệ thống, số đếm và chênh lệch để người dùng xác nhận. Lưu kết quả kiểm kê/giao dịch điều chỉnh, cập nhật tồn và thông báo kết quả.
+    • Luồng thay thế: Số đếm không hợp lệ: hệ thống thông báo lỗi và yêu cầu nhập lại.
+    • Ràng buộc nghiệp vụ: Số lượng kiểm kê phải hợp lệ; mọi thay đổi tồn kho cần có giao dịch điều chỉnh để truy vết.
+- Primary Test Specification ID(s) with test condition and exact expected result:
+- TS-FR09-01: Điều kiện: Số đếm thực tế lớn hơn tồn hệ thống. | Kết quả mong đợi: Chênh lệch được tính đúng; sau xác nhận hợp lệ, tồn tăng theo chính sách điều chỉnh.
+- TS-FR09-05: Điều kiện: Sau điều chỉnh thành công, kiểm tra lịch sử giao dịch. | Kết quả mong đợi: Có bản ghi truy vết điều chỉnh nếu thiết kế lưu lịch sử như yêu cầu dữ liệu.
+- Any additional approved acceptance criteria or method contract: None supplied.
+- Known ambiguity or discrepancy between SRS and Test Specification: None identified.
+
+[3. TARGET UNIT TEST AND TEST-CLASS CONTEXT]
+- Complete target test method:
+```java
+ 106 |         @Test
+ 107 |         @DisplayName("Function02 · UTCID01 – Kiểm kê thực tế lớn hơn hệ thống")
+ 108 |         void function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment() {
+ 109 |             Stocktake stocktake = stocktake(12, 10);
+ 110 |             Inventory inventory = inventory(stocktake.getDetails().get(0).getProduct(), 10);
+ 111 |             stubStocktake(stocktake);
+ 112 |             when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory));
+ 113 | 
+ 114 |             stocktakeService.handleConfirmStocktake(2L);
+ 115 | 
+ 116 |             ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+ 117 |             verify(transactionRepository).save(captor.capture());
+ 118 |             assertEquals(2, captor.getValue().getQuantityChange());
+ 119 |             assertEquals(InventoryTransactionTypeEnum.ADJUSTMENT, captor.getValue().getTransactionType());
+ 120 |             assertEquals(StocktakeStatusEnum.COMPLETED, stocktake.getStatus());
+ 121 |             verify(lowStockAlertService).synchronizeForProduct(1L);
+ 122 |         }
+```
+- Test-class scaffold (imports, nested class, mocks, fixtures, helpers and lifecycle methods); other test methods omitted:
+```java
+   1 | package com.lekhoi.smart_warehouse.service;
+   2 | 
+   3 | import com.lekhoi.smart_warehouse.domain.dto.StocktakeDTO;
+   4 | import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+   5 | import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+   6 | import com.lekhoi.smart_warehouse.domain.entity.LowStockAlert;
+   7 | import com.lekhoi.smart_warehouse.domain.entity.Product;
+   8 | import com.lekhoi.smart_warehouse.domain.entity.Stocktake;
+   9 | import com.lekhoi.smart_warehouse.domain.entity.StocktakeDetail;
+  10 | import com.lekhoi.smart_warehouse.repository.InventoryRepository;
+  11 | import com.lekhoi.smart_warehouse.repository.InventoryTransactionRepository;
+  12 | import com.lekhoi.smart_warehouse.repository.LowStockAlertRepository;
+  13 | import com.lekhoi.smart_warehouse.repository.StocktakeRepository;
+  14 | import com.lekhoi.smart_warehouse.service.AuthorityService;
+  15 | import com.lekhoi.smart_warehouse.service.LowStockAlertService;
+  16 | import com.lekhoi.smart_warehouse.service.StocktakeService;
+  17 | import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+  18 | import com.lekhoi.smart_warehouse.util.constant.LowStockAlertStatusEnum;
+  19 | import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+  20 | import com.lekhoi.smart_warehouse.util.constant.StocktakeStatusEnum;
+  21 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.IdInvalidException;
+  22 | import java.time.Instant;
+  23 | import java.time.LocalDate;
+  24 | import java.util.ArrayList;
+  25 | import java.util.List;
+  26 | import java.util.Optional;
+  27 | import java.util.Set;
+  28 | import org.junit.jupiter.api.AfterEach;
+  29 | import org.junit.jupiter.api.BeforeEach;
+  30 | import org.junit.jupiter.api.DisplayName;
+  31 | import org.junit.jupiter.api.Nested;
+  32 | import org.junit.jupiter.api.Test;
+  33 | import org.junit.jupiter.api.extension.ExtendWith;
+  34 | import org.mockito.ArgumentCaptor;
+  35 | import org.mockito.InjectMocks;
+  36 | import org.mockito.Mock;
+  37 | import org.mockito.junit.jupiter.MockitoExtension;
+  38 | import org.springframework.data.domain.Page;
+  39 | import org.springframework.data.domain.PageImpl;
+  40 | import org.springframework.data.domain.Pageable;
+  41 | import org.springframework.data.domain.Sort;
+  42 | import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+  43 | import org.springframework.security.core.Authentication;
+  44 | import org.springframework.security.core.context.SecurityContext;
+  45 | import org.springframework.security.core.context.SecurityContextHolder;
+  46 | 
+  47 | import static org.junit.jupiter.api.Assertions.*;
+  48 | import static org.mockito.ArgumentMatchers.*;
+  49 | import static org.mockito.ArgumentMatchers.any;
+  50 | import static org.mockito.Mockito.*;
+  51 | import static org.mockito.Mockito.when;
+  52 | 
+  53 | /**
+  54 |  * Unit test cho StocktakeService – Function02, Function26–31 (Lab 2 / Lab 3, SE113).
+  55 |  * Quy ước tên: functionXX_utcidYY_moTa → sheet FunctionXX, cột UTCIDYY trong Lab2_Final.xlsx;
+  56 |  * functionXX_extra_moTa là test bổ sung không thuộc UTC nào.
+  57 |  */
+  58 | @DisplayName("StocktakeService – Function02, Function26–31")
+  59 | class StocktakeServiceTest {
+  60 | 
+  61 |     @Nested
+  62 |     @DisplayName("Function02 · Xác nhận kiểm kê")
+  63 |     @ExtendWith(MockitoExtension.class)
+  64 |     class ConfirmCases {
+  65 |         @Mock private StocktakeRepository stocktakeRepository;
+  66 |         @Mock private InventoryRepository inventoryRepository;
+  67 |         @Mock private InventoryTransactionRepository transactionRepository;
+  68 |         @Mock private LowStockAlertService lowStockAlertService;
+  69 |         @Mock private AuthorityService authorityService;
+  70 |         @InjectMocks private StocktakeService stocktakeService;
+  71 | 
+  72 |         private Product product(long id) {
+  73 |             Product product = Product.builder().productCode("P-" + id).productName("Product " + id)
+  74 |                 .unit("unit").status(ProductStatusEnum.ACTIVE).minStockThreshold(2).build();
+  75 |             product.setId(id);
+  76 |             return product;
+  77 |         }
+  78 | 
+  79 |         private Inventory inventory(Product product, int quantity) {
+  80 |             return Inventory.builder().product(product).quantityOnHand(quantity).build();
+  81 |         }
+  82 | 
+  83 |         private Stocktake stocktake(int actual, int snapshot) {
+  84 |             Stocktake stocktake = new Stocktake();
+  85 |             stocktake.setId(2L);
+  86 |             stocktake.setStocktakeCode("ST-2");
+  87 |             stocktake.setStocktakeDate(LocalDate.of(2025, 1, 1));
+  88 |             stocktake.setCreatedBy(8L);
+  89 |             stocktake.setStatus(StocktakeStatusEnum.DRAFT);
+  90 |             Product product = product(1);
+  91 |             StocktakeDetail detail = new StocktakeDetail();
+  92 |             detail.setId(20L);
+  93 |             detail.setStocktake(stocktake);
+  94 |             detail.setProduct(product);
+  95 |             detail.setQuantitySystem(snapshot);
+  96 |             detail.setQuantityActual(actual);
+  97 |             detail.setQuantityDifference(actual - snapshot);
+  98 |             stocktake.getDetails().add(detail);
+  99 |             return stocktake;
+ 100 |         }
+ 101 | 
+ 102 |         private void stubStocktake(Stocktake stocktake) {
+ 103 |             when(stocktakeRepository.findByIdForUpdate(stocktake.getId())).thenReturn(Optional.of(stocktake));
+ 104 |         }
+ 105 | 
+ 106 |         @Test
+ 107 |         @DisplayName("Function02 · UTCID01 – Kiểm kê thực tế lớn hơn hệ thống")
+ 108 |         void function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment() {
+ 109 |             Stocktake stocktake = stocktake(12, 10);
+ 110 |             Inventory inventory = inventory(stocktake.getDetails().get(0).getProduct(), 10);
+ 111 |             stubStocktake(stocktake);
+ 112 |             when(inventoryRepository.findByProductIdForUpdate(1L)).thenReturn(Optional.of(inventory));
+ 113 | 
+ 114 |             stocktakeService.handleConfirmStocktake(2L);
+ 115 | 
+ 116 |             ArgumentCaptor<InventoryTransaction> captor = ArgumentCaptor.forClass(InventoryTransaction.class);
+ 117 |             verify(transactionRepository).save(captor.capture());
+ 118 |             assertEquals(2, captor.getValue().getQuantityChange());
+ 119 |             assertEquals(InventoryTransactionTypeEnum.ADJUSTMENT, captor.getValue().getTransactionType());
+ 120 |             assertEquals(StocktakeStatusEnum.COMPLETED, stocktake.getStatus());
+ 121 |             verify(lowStockAlertService).synchronizeForProduct(1L);
+ 122 |         }
+     | ... (other test methods of this class omitted) ...
+ 252 |     }
+     | }  // end of outer test class
+```
+
+[4. PRODUCTION CODE]
+- Full production class (src/main/java/com/lekhoi/smart_warehouse/service/StocktakeService.java); the method under test is handleConfirmStocktake:
+```java
+   1 | package com.lekhoi.smart_warehouse.service;
+   2 | 
+   3 | import java.util.ArrayList;
+   4 | import java.util.Comparator;
+   5 | import java.util.HashMap;
+   6 | import java.util.HashSet;
+   7 | import java.util.List;
+   8 | import java.util.Map;
+   9 | import java.util.Set;
+  10 | 
+  11 | import com.lekhoi.smart_warehouse.domain.dto.StocktakeDTO;
+  12 | import com.lekhoi.smart_warehouse.domain.dto.response.ResultPagination;
+  13 | import com.lekhoi.smart_warehouse.domain.dto.response.ResultPagination.Meta;
+  14 | import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+  15 | import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+  16 | import com.lekhoi.smart_warehouse.domain.entity.Stocktake;
+  17 | import com.lekhoi.smart_warehouse.domain.entity.StocktakeDetail;
+  18 | import com.lekhoi.smart_warehouse.repository.InventoryRepository;
+  19 | import com.lekhoi.smart_warehouse.repository.InventoryTransactionRepository;
+  20 | import com.lekhoi.smart_warehouse.repository.StocktakeRepository;
+  21 | import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+  22 | import com.lekhoi.smart_warehouse.util.constant.StocktakeStatusEnum;
+  23 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.AlreadyExistsException;
+  24 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.IdInvalidException;
+  25 | 
+  26 | import lombok.RequiredArgsConstructor;
+  27 | 
+  28 | import org.springframework.data.domain.Page;
+  29 | import org.springframework.data.domain.PageRequest;
+  30 | import org.springframework.data.domain.Pageable;
+  31 | import org.springframework.data.domain.Sort;
+  32 | import org.springframework.security.core.context.SecurityContextHolder;
+  33 | import org.springframework.stereotype.Service;
+  34 | import org.springframework.transaction.annotation.Transactional;
+  35 | 
+  36 | @Service
+  37 | @RequiredArgsConstructor
+  38 | public class StocktakeService {
+  39 | 
+  40 |     private final StocktakeRepository stocktakeRepository;
+  41 |     private final InventoryRepository inventoryRepository;
+  42 |     private final InventoryTransactionRepository transactionRepository;
+  43 |     private final LowStockAlertService lowStockAlertService;  
+  44 |     private final AuthorityService authorityService;
+  45 | 
+  46 |     @Transactional
+  47 |     public StocktakeDTO.Response handleCreateStocktake(StocktakeDTO.CreateRequest request) {
+  48 |         String code = request.stocktakeCode().trim();
+  49 | 
+  50 |         if (code.isBlank() || request.stocktakeDate() == null || request.details() == null || request.details().isEmpty()) {
+  51 |             throw new IllegalArgumentException("Invalid stocktake information");
+  52 |         }
+  53 | 
+  54 |         if (stocktakeRepository.existsByStocktakeCode(code)) {
+  55 |             throw new AlreadyExistsException("Stocktake code already exists");
+  56 |         }
+  57 | 
+  58 |         Stocktake stocktake = new Stocktake();
+  59 |         stocktake.setStocktakeCode(code);
+  60 |         stocktake.setStocktakeDate(request.stocktakeDate());
+  61 |         stocktake.setStatus(StocktakeStatusEnum.DRAFT);
+  62 |         stocktake.setNote(request.note());
+  63 |         
+  64 |         String username = SecurityContextHolder.getContext().getAuthentication().getName();
+  65 |         stocktake.setCreatedBy(authorityService.loadActive(username).id());
+  66 |         
+  67 |         Set<Long> productIds = new HashSet<>();
+  68 | 
+  69 |         for (StocktakeDTO.DetailRequest requestDetail : request.details()) {
+  70 |             Long productId = requestDetail.productId();
+  71 | 
+  72 |             if (productId == null || requestDetail.quantityActual() == null || requestDetail.quantityActual() < 0) {
+  73 |                 throw new IllegalArgumentException("Invalid stocktake detail");
+  74 |             }
+  75 | 
+  76 |             if (!productIds.add(productId)) {
+  77 |                 throw new IllegalArgumentException("Duplicate product in stocktake: " + productId);
+  78 |             }
+  79 | 
+  80 |             Inventory inventory = inventoryRepository.findWithProductByProductId(productId)
+  81 |                 .orElseThrow(() -> new IdInvalidException("Product inventory not found: " + productId));
+  82 | 
+  83 |             int quantitySystem = inventory.getQuantityOnHand();
+  84 |             int quantityActual = requestDetail.quantityActual();
+  85 | 
+  86 |             if (quantitySystem < 0) {
+  87 |                 throw new IllegalStateException("Invalid inventory quantity: " + productId);
+  88 |             }
+  89 | 
+  90 |             StocktakeDetail detail = new StocktakeDetail();
+  91 |             detail.setStocktake(stocktake);
+  92 |             detail.setProduct(inventory.getProduct());
+  93 |             detail.setQuantitySystem(quantitySystem);
+  94 |             detail.setQuantityActual(quantityActual);
+  95 |             detail.setQuantityDifference(Math.subtractExact(quantityActual, quantitySystem));
+  96 |             detail.setNote(requestDetail.note());
+  97 | 
+  98 |             stocktake.getDetails().add(detail);
+  99 |         }
+ 100 | 
+ 101 |         Stocktake saved = stocktakeRepository.saveAndFlush(stocktake);
+ 102 |         return toResponse(saved);
+ 103 |     }
+ 104 | 
+ 105 |     @Transactional
+ 106 |     public StocktakeDTO.Response handleUpdateDraft(StocktakeDTO.UpdateRequest request) {
+ 107 |         Stocktake stocktake = getLockedStocktake(request.id());
+ 108 |         requireDraft(stocktake);
+ 109 | 
+ 110 |         if (request.details() == null || request.details().size() != stocktake.getDetails().size()) {
+ 111 |             throw new IllegalArgumentException("All existing products must be included in the update");
+ 112 |         }
+ 113 | 
+ 114 |         Map<Long, StocktakeDetail> detailsByProduct = new HashMap<>();
+ 115 | 
+ 116 |         for (StocktakeDetail detail : stocktake.getDetails()) {
+ 117 |             detailsByProduct.put(detail.getProduct().getId(), detail);
+ 118 |         }
+ 119 | 
+ 120 |         Set<Long> updatedProductIds = new HashSet<>();
+ 121 | 
+ 122 |         for (StocktakeDTO.CountUpdateRequest requestDetail : request.details()) {
+ 123 |             Long productId = requestDetail.productId();
+ 124 | 
+ 125 |             if (productId == null || requestDetail.quantityActual() == null || requestDetail.quantityActual() < 0) {
+ 126 |                 throw new IllegalArgumentException("Invalid stocktake count");
+ 127 |             }
+ 128 | 
+ 129 |             if (!updatedProductIds.add(productId)) {
+ 130 |                 throw new IllegalArgumentException("Duplicate product in request: " + productId);
+ 131 |             }
+ 132 | 
+ 133 |             StocktakeDetail detail = detailsByProduct.get(productId);
+ 134 | 
+ 135 |             if (detail == null) {
+ 136 |                 throw new IdInvalidException("Product is not part of this stocktake: " + productId);
+ 137 |             }
+ 138 | 
+ 139 |             detail.setQuantityActual(requestDetail.quantityActual());
+ 140 |             detail.setQuantityDifference(Math.subtractExact(requestDetail.quantityActual(), detail.getQuantitySystem()));
+ 141 |             detail.setNote(requestDetail.note());
+ 142 |         }
+ 143 | 
+ 144 |         return toResponse(stocktake);
+ 145 |     }
+ 146 | 
+ 147 |     @Transactional
+ 148 |     public StocktakeDTO.Response handleConfirmStocktake(Long id) {
+ 149 |         Stocktake stocktake = getLockedStocktake(id);
+ 150 |         requireDraft(stocktake);
+ 151 | 
+ 152 |         List<StocktakeDetail> details = new ArrayList<>(stocktake.getDetails());
+ 153 |         details.sort(Comparator.comparing(detail -> detail.getProduct().getId()));
+ 154 | 
+ 155 |         if (details.isEmpty()) {
+ 156 |             throw new IllegalStateException("Stocktake has no details");
+ 157 |         }
+ 158 | 
+ 159 |         Map<Long, Inventory> lockedInventories = new HashMap<>();
+ 160 | 
+ 161 |         for (StocktakeDetail detail : details) {
+ 162 |             Long productId = detail.getProduct().getId();
+ 163 | 
+ 164 |             Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+ 165 |                 .orElseThrow(() -> new IdInvalidException("Inventory not found: " + productId));
+ 166 | 
+ 167 |             if (inventory.getQuantityOnHand() < 0 || detail.getQuantityActual() == null || detail.getQuantityActual() < 0) {
+ 168 |                 throw new IllegalStateException("Invalid stocktake quantity: " + productId);
+ 169 |             }
+ 170 | 
+ 171 |             if (!inventory.getQuantityOnHand().equals(detail.getQuantitySystem())) {
+ 172 |                 throw new IllegalStateException("Inventory has changed since stocktake creation. Create a new stocktake for product: " + productId);
+ 173 |             }
+ 174 | 
+ 175 |             lockedInventories.put(productId, inventory);
+ 176 |         }
+ 177 | 
+ 178 |         for (StocktakeDetail detail : details) {
+ 179 |             Long productId = detail.getProduct().getId();
+ 180 |             Inventory inventory = lockedInventories.get(productId);
+ 181 | 
+ 182 |             int before = inventory.getQuantityOnHand();
+ 183 |             int actual = detail.getQuantityActual();
+ 184 |             int difference = Math.subtractExact(actual, before);
+ 185 | 
+ 186 |             if (difference != detail.getQuantityDifference()) {
+ 187 |                 throw new IllegalStateException("Stocktake difference is inconsistent: " + productId);
+ 188 |             }
+ 189 | 
+ 190 |             if (difference == 0) {
+ 191 |                 continue;
+ 192 |             }
+ 193 | 
+ 194 |             InventoryTransaction transaction = new InventoryTransaction();
+ 195 |             transaction.setProduct(detail.getProduct());
+ 196 |             transaction.setStocktakeDetail(detail);
+ 197 |             transaction.setTransactionType(InventoryTransactionTypeEnum.ADJUSTMENT);
+ 198 |             transaction.setQuantityBefore(before);
+ 199 |             transaction.setQuantityAfter(actual);
+ 200 |             transaction.setQuantityChange(difference);
+ 201 |             transaction.setCreatedBy(stocktake.getCreatedBy());
+ 202 | 
+ 203 |             inventory.setQuantityOnHand(actual);
+ 204 |             transactionRepository.save(transaction);
+ 205 |         }
+ 206 | 
+ 207 |         for (StocktakeDetail detail : details) {
+ 208 |             lowStockAlertService.synchronizeForProduct(detail.getProduct().getId());
+ 209 |         }
+ 210 | 
+ 211 |         stocktake.setStatus(StocktakeStatusEnum.COMPLETED);
+ 212 |         stocktakeRepository.flush();
+ 213 | 
+ 214 |         return toResponse(stocktake);
+ 215 |     }
+ 216 | 
+ 217 |     @Transactional
+ 218 |     public StocktakeDTO.Response handleCancelStocktake(Long id) {
+ 219 |         Stocktake stocktake = getLockedStocktake(id);
+ 220 |         requireDraft(stocktake);
+ 221 | 
+ 222 |         stocktake.setStatus(StocktakeStatusEnum.CANCELLED);
+ 223 |         return toResponse(stocktake);
+ 224 |     }
+ 225 | 
+ 226 |     @Transactional(readOnly = true)
+ 227 |     public StocktakeDTO.Response handleGetStocktakeById(Long id) {
+ 228 |         Stocktake stocktake = stocktakeRepository.findWithDetailsById(id)
+ 229 |             .orElseThrow(() -> new IdInvalidException("Stocktake not found: " + id));
+ 230 | 
+ 231 |         return toResponse(stocktake);
+ 232 |     }
+ 233 | 
+ 234 |     @Transactional(readOnly = true)
+ 235 |     public ResultPagination<List<StocktakeDTO.SummaryResponse>> handleGetAllStocktakes(int current, int pageSize, StocktakeStatusEnum status) {
+ 236 |         if (current < 1 || pageSize < 1 || pageSize > 100) {
+ 237 |             throw new IllegalArgumentException("Invalid pagination parameters");
+ 238 |         }
+ 239 | 
+ 240 |         Pageable pageable = PageRequest.of(current - 1, pageSize, Sort.by("id").descending());
+ 241 |         Page<Stocktake> page = stocktakeRepository.findFiltered(status, pageable);
+ 242 | 
+ 243 |         List<StocktakeDTO.SummaryResponse> results = page.getContent().stream().map(this::toSummary).toList();
+ 244 | 
+ 245 |         Meta meta = Meta.builder().current(page.getNumber() + 1).pageSize(page.getSize()).pages(page.getTotalPages()).total(page.getTotalElements()).build();
+ 246 | 
+ 247 |         return ResultPagination.<List<StocktakeDTO.SummaryResponse>>builder().result(results).meta(meta).build();
+ 248 |     }
+ 249 | 
+ 250 |     @Transactional(readOnly = true)
+ 251 |     public List<StocktakeDTO.TransactionResponse> handleGetTransactions(Long stocktakeId) {
+ 252 |         if (!stocktakeRepository.existsById(stocktakeId)) {
+ 253 |             throw new IdInvalidException("Stocktake not found: " + stocktakeId);
+ 254 |         }
+ 255 | 
+ 256 |         return transactionRepository.findByStocktakeId(stocktakeId).stream()
+ 257 |             .map(transaction -> new StocktakeDTO.TransactionResponse(
+ 258 |                 transaction.getId(),
+ 259 |                 transaction.getProduct().getId(),
+ 260 |                 transaction.getProduct().getProductCode(),
+ 261 |                 transaction.getStocktakeDetail().getId(),
+ 262 |                 transaction.getQuantityBefore(),
+ 263 |                 transaction.getQuantityAfter(),
+ 264 |                 transaction.getQuantityChange(),
+ 265 |                 transaction.getCreatedAt()
+ 266 |             ))
+ 267 |             .toList();
+ 268 |     }
+ 269 | 
+ 270 |     private Stocktake getLockedStocktake(Long id) {
+ 271 |         return stocktakeRepository.findByIdForUpdate(id)
+ 272 |             .orElseThrow(() -> new IdInvalidException("Stocktake not found: " + id));
+ 273 |     }
+ 274 | 
+ 275 |     private void requireDraft(Stocktake stocktake) {
+ 276 |         if (stocktake.getStatus() != StocktakeStatusEnum.DRAFT) {
+ 277 |             throw new IllegalStateException("Only draft stocktakes can be modified or confirmed");
+ 278 |         }
+ 279 |     }
+ 280 | 
+ 281 |     private StocktakeDTO.Response toResponse(Stocktake stocktake) {
+ 282 |         List<StocktakeDTO.DetailResponse> details = stocktake.getDetails().stream()
+ 283 |             .sorted(Comparator.comparing(detail -> detail.getProduct().getId()))
+ 284 |             .map(detail -> new StocktakeDTO.DetailResponse(
+ 285 |                 detail.getId(),
+ 286 |                 detail.getProduct().getId(),
+ 287 |                 detail.getProduct().getProductCode(),
+ 288 |                 detail.getQuantitySystem(),
+ 289 |                 detail.getQuantityActual(),
+ 290 |                 detail.getQuantityDifference(),
+ 291 |                 detail.getNote()
+ 292 |             ))
+ 293 |             .toList();
+ 294 | 
+ 295 |         return new StocktakeDTO.Response(
+ 296 |             stocktake.getId(),
+ 297 |             stocktake.getStocktakeCode(),
+ 298 |             stocktake.getCreatedBy(),
+ 299 |             stocktake.getStocktakeDate(),
+ 300 |             stocktake.getStatus(),
+ 301 |             stocktake.getNote(),
+ 302 |             details
+ 303 |         );
+ 304 |     }
+ 305 | 
+ 306 |     private StocktakeDTO.SummaryResponse toSummary(Stocktake stocktake) {
+ 307 |         return new StocktakeDTO.SummaryResponse(
+ 308 |             stocktake.getId(),
+ 309 |             stocktake.getStocktakeCode(),
+ 310 |             stocktake.getStocktakeDate(),
+ 311 |             stocktake.getStatus()
+ 312 |         );
+ 313 |     }
+ 314 | }
+ 315 | 
+```
+
+[5. RELATED TYPES AND DEPENDENCIES]
+- Mocked in the test: all repositories, LowStockAlertService and AuthorityService (Mockito @Mock); the service under test is real (@InjectMocks). Entities/DTOs are real objects.
+- LowStockAlertService (mocked) relevant public method: public void synchronizeForProduct(Long productId)
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "inventory")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Inventory extends BaseEntity {
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false, unique = true)
+    private Product product;
+
+    @Column(nullable = false)
+    private Integer quantityOnHand;
+
+    @Column(nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    @PreUpdate
+    public void updateTimestamp() {
+        this.updatedAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "inventory_transaction")
+@Getter
+@Setter
+@NoArgsConstructor
+public class InventoryTransaction extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "detail_id")
+    private StockDocumentDetail documentDetail;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stocktake_detail_id")
+    private StocktakeDetail stocktakeDetail;
+
+    private Long createdBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private InventoryTransactionTypeEnum transactionType;
+
+    @Column(nullable = false)
+    private Integer quantityBefore;
+
+    @Column(nullable = false)
+    private Integer quantityAfter;
+
+    @Column( nullable = false)
+    private Integer quantityChange;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    public void onCreate() {
+        this.createdAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Stocktake.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.StocktakeStatusEnum;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "stocktake")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Stocktake extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String stocktakeCode;
+
+    @Column(nullable = false)
+    private LocalDate stocktakeDate;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StocktakeStatusEnum status;
+
+    @Column(columnDefinition = "TEXT")
+    private String note;
+
+    @OneToMany(mappedBy = "stocktake", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<StocktakeDetail> details = new ArrayList<>();
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/StocktakeDetail.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "stocktake_detail", uniqueConstraints = @UniqueConstraint(name = "uk_stocktake_product", columnNames = {"stocktake_id", "product_id"}))
+@Getter
+@Setter
+@NoArgsConstructor
+public class StocktakeDetail extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stocktake_id", nullable = false)
+    private Stocktake stocktake;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @Column(nullable = false)
+    private Integer quantitySystem;
+
+    @Column(nullable = false)
+    private Integer quantityActual;
+
+    @Column(nullable = false)
+    private Integer quantityDifference;
+
+    @Column(columnDefinition = "TEXT")
+    private String note;
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "products")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Product extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String productCode;
+
+    @Column(nullable = false)
+    private String productName;
+
+    private String category;
+
+    @Column(nullable = false)
+    private String unit;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProductStatusEnum status;
+
+    @Column(nullable = false)
+    private Integer minStockThreshold;
+
+    @Column(updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    public void onCreate() {
+        if (createdAt == null) createdAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/dto/StocktakeDTO.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.dto;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.util.constant.StocktakeStatusEnum;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
+public interface StocktakeDTO {
+
+    record DetailRequest(
+        @NotNull Long productId,
+        @NotNull @Min(0) Integer quantityActual,
+        String note
+    ) {}
+
+    record CreateRequest(
+        @NotBlank String stocktakeCode,
+        @NotNull LocalDate stocktakeDate,
+        String note,
+        @NotEmpty List<@Valid DetailRequest> details
+    ) {}
+
+    record CountUpdateRequest(
+        @NotNull Long productId,
+        @NotNull @Min(0) Integer quantityActual,
+        String note
+    ) {}
+
+    record UpdateRequest(
+        @NotNull Long id,
+        @NotEmpty List<@Valid CountUpdateRequest> details
+    ) {}
+
+    record DetailResponse(
+        Long id,
+        Long productId,
+        String productCode,
+        Integer quantitySystem,
+        Integer quantityActual,
+        Integer quantityDifference,
+        String note
+    ) {}
+
+    record Response(
+        Long id,
+        String stocktakeCode,
+        Long createdBy,
+        LocalDate stocktakeDate,
+        StocktakeStatusEnum status,
+        String note,
+        List<DetailResponse> details
+    ) {}
+
+    record SummaryResponse(
+        Long id,
+        String stocktakeCode,
+        LocalDate stocktakeDate,
+        StocktakeStatusEnum status
+    ) {}
+
+    record TransactionResponse(
+        Long id,
+        Long productId,
+        String productCode,
+        Long stocktakeDetailId,
+        Integer quantityBefore,
+        Integer quantityAfter,
+        Integer quantityChange,
+        Instant createdAt
+    ) {}
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface InventoryRepository extends JpaRepository<Inventory, Long> {
+
+    @Query(value = "SELECT i FROM Inventory i JOIN FETCH i.product p "
+            + "WHERE (:productCode IS NULL OR LOWER(p.productCode) = LOWER(:productCode)) "
+            + "AND (:category IS NULL OR LOWER(p.category) = LOWER(:category)) "
+            + "AND (:status IS NULL OR p.status = :status) "
+            + "AND (LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+            + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))) ",
+        countQuery = "SELECT COUNT(i) FROM Inventory i JOIN i.product p "
+            + "WHERE (:productCode IS NULL OR LOWER(p.productCode) = LOWER(:productCode)) "
+            + "AND (:category IS NULL OR LOWER(p.category) = LOWER(:category)) "
+            + "AND (:status IS NULL OR p.status = :status) "
+            + "AND (LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+            + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))) ")
+    Page<Inventory> searchInventories(@Param("keyword") String keyword, @Param("productCode") String productCode, @Param("category") String category, @Param("status") ProductStatusEnum status, Pageable pageable);
+
+    @Query("SELECT i FROM Inventory i JOIN FETCH i.product WHERE i.product.id = :productId")
+    Optional<Inventory> findWithProductByProductId(@Param("productId") Long productId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(value = "SELECT i FROM Inventory i WHERE i.product.id = :productId")
+    Optional<Inventory> findByProductIdForUpdate(@Param("productId") Long productId);
+    @Query(value = "SELECT i FROM Inventory i JOIN FETCH i.product")
+    List<Inventory> findAllWithProductForReport();
+
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface InventoryTransactionRepository extends JpaRepository<InventoryTransaction, Long> {
+
+    @Query(value = "SELECT t FROM InventoryTransaction t "
+            + "JOIN FETCH t.product "
+            + "JOIN FETCH t.documentDetail dt "
+            + "WHERE dt.document.id = :documentId "
+            + "ORDER BY t.id")
+    List<InventoryTransaction> findByDocumentId(@Param("documentId") Long documentId);
+
+    
+    @Query(value = "SELECT t FROM InventoryTransaction t "
+            + "JOIN FETCH t.product "
+            + "JOIN FETCH t.stocktakeDetail sd "
+            + "WHERE sd.stocktake.id = :stocktakeId "
+            + "ORDER BY t.id")
+    List<InventoryTransaction> findByStocktakeId(@Param("stocktakeId") Long stocktakeId);
+                        
+
+        @Query(value = "SELECT t FROM InventoryTransaction t JOIN t.documentDetail dt JOIN dt.document d "
+                + "WHERE t.createdAt >= :from AND t.createdAt < :to "
+                + "AND d.status = :completed "
+                + "AND (t.transactionType = :importType OR t.transactionType = :exportType) "
+                + "ORDER BY t.createdAt ASC, t.id ASC")
+        List<InventoryTransaction> findConfirmedMovementsForReport(
+        @Param("from") Instant from,
+        @Param("to") Instant to,
+        @Param("completed") StockDocumentStatusEnum completed,
+        @Param("importType") InventoryTransactionTypeEnum importType,
+        @Param("exportType") InventoryTransactionTypeEnum exportType
+        );
+
+        @Query(value = "SELECT t FROM InventoryTransaction t JOIN FETCH t.product p "
+                + "ORDER BY p.id ASC, t.createdAt ASC, t.id ASC")
+        List<InventoryTransaction> findAllOrderedForReport();
+
+
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/StocktakeRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.util.Optional;
+
+import com.lekhoi.smart_warehouse.domain.entity.Stocktake;
+import com.lekhoi.smart_warehouse.util.constant.StocktakeStatusEnum;
+
+import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface StocktakeRepository extends JpaRepository<Stocktake, Long> {
+
+    boolean existsByStocktakeCode(String stocktakeCode);
+
+    @Query(value = "SELECT DISTINCT s FROM Stocktake s "
+            + "LEFT JOIN FETCH s.details d "
+            + "LEFT JOIN FETCH d.product "
+            + "WHERE s.id = :id")
+    Optional<Stocktake> findWithDetailsById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(value = "SELECT s FROM Stocktake s WHERE s.id = :id")
+    Optional<Stocktake> findByIdForUpdate(@Param("id") Long id);
+
+    @Query(value = "SELECT s FROM Stocktake s "
+            + "WHERE (:status IS NULL OR s.status = :status)",
+            countQuery = "SELECT COUNT(s) FROM Stocktake s "
+                    + "WHERE (:status IS NULL OR s.status = :status)")
+    Page<Stocktake> findFiltered(@Param("status") StocktakeStatusEnum status, Pageable pageable);
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import com.lekhoi.smart_warehouse.domain.entity.Product;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    boolean existsByProductCode(String productCode);
+
+    boolean existsByProductCodeAndIdNot(
+        String productCode,
+        Long id
+    );
+
+    @Query("SELECT p FROM Product p "
+                + "WHERE (:status IS NULL OR p.status = :status) "
+                + "AND ("
+                + ":category IS NULL "
+                + "OR LOWER(p.category) = LOWER(:category)"
+                + ") "
+                + "AND ("
+                + "LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+                + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))"
+                + ")")
+    Page<Product> searchProducts(
+        @Param("keyword") String keyword,
+        @Param("category") String category,
+        @Param("status") ProductStatusEnum status,
+        Pageable pageable
+    );
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/StocktakeStatusEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum StocktakeStatusEnum {
+    DRAFT,
+    COMPLETED,
+    CANCELLED
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum InventoryTransactionTypeEnum {
+    IMPORT,
+    EXPORT,
+    ADJUSTMENT
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum ProductStatusEnum {
+    ACTIVE, INACTIVE
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java =====
+```java
+package com.lekhoi.smart_warehouse.util.error.ExceptionCustom;
+
+public class IdInvalidException extends RuntimeException {
+
+    public IdInvalidException(String message) {
+        super(message);
+    }
+}
+```
+
+[6. FRAMEWORK AND PROJECT CONTEXT]
+- Java version: Java 23
+- Spring Boot version: 3.5.10
+- JUnit version/configuration: JUnit Jupiter (JUnit 5), nested test classes with MockitoExtension
+- Mockito version: as managed by spring-boot-starter-test (Spring Boot 3.5.10)
+- Build/test platform: Gradle 8.14.4 / JUnit Platform
+- Other relevant project conventions: service-level unit tests with mocked repositories; no database is used in these tests.
+
+[7. ADDITIONAL NOTES]
+- Any source-version differences: None.
+- Any related behavior intentionally outside this target method's responsibility: None supplied.
+- Other material context: None.

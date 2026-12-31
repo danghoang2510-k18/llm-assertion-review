@@ -1,0 +1,26 @@
+﻿ID,Test class,Test method,Lines,Function,TS-ID (de xuat),#assert,#verify,Mutants killed,Mutants covered but not killed,Fail khi con loi Lab4
+T01,StockDocumentServiceTest,function01_utcid01_import_updatesInventoryTransactionAndAlert,167-188,Function1,TS-FR03-01,7,2,22,28,
+T02,StockDocumentServiceTest,function01_utcid02_export_updatesInventoryAndRecordsNegativeChange,192-207,Function1,TS-FR04-01,3,1,18,34,
+T03,StockDocumentServiceTest,function01_utcid03_exportExactlyAllStockLeavesZero,211-220,Function1,TS-FR04-02,1,0,16,36,Co
+T04,StockDocumentServiceTest,function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction,251-257,Function1,TS-FR03-05,1,1,10,12,
+T05,StockDocumentServiceTest,function01_utcid08_negativeCurrentInventoryIsRejected,261-268,Function1,TS-FR04-04,1,1,11,16,
+T06,StockDocumentServiceTest,function01_utcid09_exportGreaterThanStockIsRejected,272-280,Function1,TS-FR04-03,1,1,13,21,
+T07,StockDocumentServiceTest,function01_utcid10_importOverflowIsRejected,284-292,Function1,TS-FR03-04,1,1,11,21,
+T08,StockDocumentServiceTest,function01_utcid14_zeroQuantityIsRejected,326-333,Function1,TS-FR04-04,1,1,4,16,
+T09,StockDocumentServiceTest,function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts,337-354,Function1,TS-FR03-02,2,3,14,37,
+T10,StockDocumentServiceTest,function18_utcid01_importCreatesDraftWithSupplierAndDetails,358-370,Function18,TS-FR03-01,6,0,25,21,
+T11,StockDocumentServiceTest,function18_utcid02_exportWithoutSupplierIsAllowed,374-382,Function18,TS-FR04-01,3,0,20,24,
+T12,StockDocumentServiceTest,function18_utcid05_missingOrInactiveSupplierRejected,402-409,Function18,TS-FR03-03,2,1,11,11,
+T13,StockDocumentServiceTest,function18_utcid08_rejectsMissingOrInactiveProduct,430-438,Function18,TS-FR03-03,2,1,15,16,
+T14,StockDocumentServiceTest,function18_utcid09_duplicateProductRejected,442-447,Function18,TS-FR03-03,1,1,15,18,
+T15,StockDocumentServiceTest,function19_utcid01_updatesDraftAndReplacesDetails,451-459,Function19,TS-FR03-02,4,1,23,24,
+T16,StockDocumentServiceTest,function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation,768-785,Function19,TS-FR03-03,3,2,12,11,
+T17,StockDocumentServiceTest,function22_utcid03_invalidStatusThrowsException,634-643,Function22,TS-FR03-05 (huy phieu),3,0,3,2,Co
+T18,StocktakeServiceTest,function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment,108-123,Function2,TS-FR09-01; TS-FR09-05,4,2,14,21,Co
+T19,StocktakeServiceTest,function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment,127-137,Function2,TS-FR09-02; TS-FR09-05,1,1,12,23,Co
+T20,StocktakeServiceTest,function02_utcid03_equalCountsCompletesWithoutAdjustment,141-153,Function2,TS-FR09-03,2,2,11,16,
+T21,StocktakeServiceTest,function02_utcid11_multipleLinesAdjustsEachProduct,231-254,Function2,TS-FR09-01; TS-FR09-02,2,3,11,26,Co
+T22,StocktakeServiceTest,function26_utcid01_createsDraftWithSnapshotAndPositiveDifference,485-501,Function26,TS-FR09-01,7,0,20,16,
+T23,StocktakeServiceTest,function26_utcid02_createsOneDetailPerProductWithOwnDifference,505-522,Function26,TS-FR09-01; TS-FR09-02,5,0,16,21,
+T24,StocktakeServiceTest,function27_utcid01_updatesActualAndRecalculatesDifference,580-591,Function27,TS-FR09-01,4,0,15,10,
+T25,StocktakeServiceTest,function28_utcid01_success,344-351,Function28,TS-FR09-04,2,0,5,2,

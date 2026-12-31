@@ -1,0 +1,1290 @@
+REVIEW_INPUT_T08.txt
+
+[1. TEST IDENTIFICATION]
+- Dataset Test ID (T01–T25): T08
+- Module (Stock Document / Stocktake): Stock Document
+- Repository/project: smart-warehouse-management (Smart Warehouse Management System)
+- Git branch and commit/hash: local research snapshot (base commit ea02bf9)
+- Test class: com.lekhoi.smart_warehouse.service.StockDocumentServiceTest
+- Target test method: function01_utcid14_zeroQuantityIsRejected
+- Test source file and exact line range: src/test/java/com/lekhoi/smart_warehouse/service/StockDocumentServiceTest.java, lines 322–331
+- Production class/method under test: com.lekhoi.smart_warehouse.service.StockDocumentService#handleConfirmDocument
+
+[2. REQUIREMENT MAPPING]
+- Mapping status (Direct / Partial / No direct mapping / Conflict): Direct
+- Primary SRS Use Case(s), Functional Requirement(s) and exact excerpts:
+- UC-03: Lập phiếu nhập kho (SRS, Bảng mô tả Use Case) / FR-03 — Tiêu chí kiểm thử: Phiếu nhập và giao dịch được lưu; số lượng tồn tăng tương ứng.
+    • Mô tả: Ghi nhận hàng nhập kho theo thông tin phiếu và các dòng sản phẩm, sau đó cập nhật tồn kho.
+    • Hậu điều kiện: Phiếu nhập, chi tiết phiếu và giao dịch nhập được lưu; tồn kho tăng theo số lượng đã ghi nhận.
+    • Luồng chính (bước 3–5): Hệ thống kiểm tra dữ liệu phiếu, sản phẩm và nhà cung cấp. Người dùng xác nhận ghi nhận phiếu. Hệ thống lưu phiếu/giao dịch, cập nhật tồn kho và thông báo thành công.
+    • Luồng thay thế: Thông tin phiếu, sản phẩm hoặc nhà cung cấp không hợp lệ: hệ thống thông báo lỗi và yêu cầu chỉnh sửa.
+    • Ràng buộc nghiệp vụ: Chỉ ghi nhận khi các trường bắt buộc và dòng sản phẩm hợp lệ; số lượng phải đáp ứng ràng buộc hệ thống.
+- UC-04: Lập phiếu xuất kho (SRS, Bảng mô tả Use Case) / FR-04 — Tiêu chí kiểm thử: Hệ thống kiểm tra tồn khả dụng; không ghi nhận nếu dữ liệu không hợp lệ hoặc thiếu tồn.
+    • Mô tả: Ghi nhận hàng xuất kho sau khi hệ thống kiểm tra dữ liệu phiếu và số lượng tồn khả dụng.
+    • Hậu điều kiện: Phiếu xuất được lưu và lượng tồn được giảm đúng theo số lượng xuất đã xác nhận.
+    • Luồng chính (bước 3–5): Hệ thống kiểm tra dữ liệu và truy vấn tồn kho khả dụng. Hệ thống xác định dữ liệu hợp lệ và tồn kho đủ. Người dùng xác nhận ghi nhận; hệ thống lưu phiếu/giao dịch, trừ tồn và thông báo thành công.
+    • Luồng thay thế: Dữ liệu không hợp lệ hoặc tồn kho không đủ: hệ thống thông báo lỗi và không ghi nhận phiếu.
+    • Ràng buộc nghiệp vụ: Không cho xuất vượt tồn khả dụng theo quy tắc nghiệp vụ; tồn kho phải được cập nhật sau khi giao dịch được ghi nhận.
+- Primary Test Specification ID(s) with test condition and exact expected result:
+- TS-FR03-04: Điều kiện: Số lượng nhập bằng 0, âm hoặc sai định dạng. | Kết quả mong đợi: Hệ thống từ chối dữ liệu theo quy tắc số lượng; yêu cầu người dùng sửa.
+- TS-FR04-04: Điều kiện: Số lượng xuất bằng 0, âm hoặc không phải số nguyên hợp lệ theo quy định. | Kết quả mong đợi: Từ chối ghi nhận và không thay đổi tồn kho.
+- Any additional approved acceptance criteria or method contract: None supplied.
+- Known ambiguity or discrepancy between SRS and Test Specification: None identified.
+
+[3. TARGET UNIT TEST AND TEST-CLASS CONTEXT]
+- Complete target test method:
+```java
+ 322 |         @Test
+ 323 |         @DisplayName("Function01 · UTCID14 – Số lượng chi tiết bằng 0")
+ 324 |         void function01_utcid14_zeroQuantityIsRejected() {
+ 325 |             Product p = product(1, ProductStatusEnum.ACTIVE, 1);
+ 326 |             StockDocument document = pendingDocument(StockDocumentTypeEnum.EXPORT, null, p);
+ 327 |             document.getDetails().get(0).setQuantity(0);
+ 328 |             stubPendingDocument(document);
+ 329 |             assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+ 330 |             verifyNoInteractions(inventoryRepository, transactionRepository);
+ 331 |         }
+```
+- Test-class scaffold (imports, nested class, mocks, fixtures, helpers and lifecycle methods); other test methods omitted:
+```java
+   1 | package com.lekhoi.smart_warehouse.service;
+   2 | 
+   3 | import com.lekhoi.smart_warehouse.domain.dto.StockDocumentDTO;
+   4 | import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+   5 | import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+   6 | import com.lekhoi.smart_warehouse.domain.entity.Product;
+   7 | import com.lekhoi.smart_warehouse.domain.entity.StockDocument;
+   8 | import com.lekhoi.smart_warehouse.domain.entity.StockDocumentDetail;
+   9 | import com.lekhoi.smart_warehouse.domain.entity.Supplier;
+  10 | import com.lekhoi.smart_warehouse.repository.InventoryRepository;
+  11 | import com.lekhoi.smart_warehouse.repository.InventoryTransactionRepository;
+  12 | import com.lekhoi.smart_warehouse.repository.ProductRepository;
+  13 | import com.lekhoi.smart_warehouse.repository.StockDocumentRepository;
+  14 | import com.lekhoi.smart_warehouse.repository.SupplierRepository;
+  15 | import com.lekhoi.smart_warehouse.service.AuthorityService;
+  16 | import com.lekhoi.smart_warehouse.service.LowStockAlertService;
+  17 | import com.lekhoi.smart_warehouse.service.StockDocumentService;
+  18 | import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+  19 | import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+  20 | import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+  21 | import com.lekhoi.smart_warehouse.util.constant.StockDocumentTypeEnum;
+  22 | import com.lekhoi.smart_warehouse.util.constant.SupplierStatusEnum;
+  23 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.AlreadyExistsException;
+  24 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.IdInvalidException;
+  25 | import java.time.Instant;
+  26 | import java.time.LocalDate;
+  27 | import java.util.ArrayList;
+  28 | import java.util.List;
+  29 | import java.util.Optional;
+  30 | import org.junit.jupiter.api.AfterEach;
+  31 | import org.junit.jupiter.api.BeforeEach;
+  32 | import org.junit.jupiter.api.DisplayName;
+  33 | import org.junit.jupiter.api.Nested;
+  34 | import org.junit.jupiter.api.Test;
+  35 | import org.junit.jupiter.api.extension.ExtendWith;
+  36 | import org.mockito.ArgumentCaptor;
+  37 | import org.mockito.InjectMocks;
+  38 | import org.mockito.Mock;
+  39 | import org.mockito.junit.jupiter.MockitoExtension;
+  40 | import org.springframework.data.domain.PageImpl;
+  41 | import org.springframework.data.domain.Pageable;
+  42 | import org.springframework.data.domain.Sort;
+  43 | import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+  44 | import org.springframework.security.core.context.SecurityContextHolder;
+  45 | 
+  46 | import static org.junit.jupiter.api.Assertions.*;
+  47 | import static org.mockito.ArgumentMatchers.*;
+  48 | import static org.mockito.ArgumentMatchers.any;
+  49 | import static org.mockito.Mockito.*;
+  50 | import static org.mockito.Mockito.when;
+  51 | 
+  52 | /**
+  53 |  * Unit test cho StockDocumentService – Function01, Function18–25 (Lab 2 / Lab 3, SE113).
+  54 |  * Quy ước tên: functionXX_utcidYY_moTa → sheet FunctionXX, cột UTCIDYY trong Lab2_Final.xlsx;
+  55 |  * functionXX_extra_moTa là test bổ sung không thuộc UTC nào.
+  56 |  */
+  57 | @DisplayName("StockDocumentService – Function01, Function18–25")
+  58 | class StockDocumentServiceTest {
+  59 | 
+  60 |     @Nested
+  61 |     @DisplayName("Function01, Function18–20 · Xác nhận, tạo, sửa nháp, gửi phiếu")
+  62 |     @ExtendWith(MockitoExtension.class)
+  63 |     class ConfirmCreateUpdateSubmitCases {
+  64 |         @Mock private StockDocumentRepository documentRepository;
+  65 |         @Mock private InventoryTransactionRepository transactionRepository;
+  66 |         @Mock private InventoryRepository inventoryRepository;
+  67 |         @Mock private ProductRepository productRepository;
+  68 |         @Mock private SupplierRepository supplierRepository;
+  69 |         @Mock private LowStockAlertService lowStockAlertService;
+  70 |         @Mock private AuthorityService authorityService;
+  71 |         @InjectMocks private StockDocumentService stockDocumentService;
+  72 | 
+  73 |         private Product activeProduct() {
+  74 |             Product product = Product.builder().productCode("P-1").productName("Rice").unit("bag")
+  75 |                 .status(ProductStatusEnum.ACTIVE).minStockThreshold(3).build();
+  76 |             product.setId(1L);
+  77 |             return product;
+  78 |         }
+  79 | 
+  80 |         private Supplier supplier(SupplierStatusEnum status) {
+  81 |             Supplier supplier = Supplier.builder().supplierCode("S-1").supplierName("Supplier")
+  82 |                 .status(status).build();
+  83 |             supplier.setId(2L);
+  84 |             return supplier;
+  85 |         }
+  86 | 
+  87 |         private StockDocumentDTO.DetailRequest detail(Long productId, Integer quantity) {
+  88 |             return new StockDocumentDTO.DetailRequest(productId, quantity);
+  89 |         }
+  90 | 
+  91 |         private StockDocumentDTO.CreateRequest createRequest(StockDocumentTypeEnum type, Long supplierId,
+  92 |                 List<StockDocumentDTO.DetailRequest> details) {
+  93 |             return new StockDocumentDTO.CreateRequest(" DOC-1 ", type, supplierId,
+  94 |                 LocalDate.of(2025, 1, 5), "note", details);
+  95 |         }
+  96 | 
+  97 |         private void authenticate() {
+  98 |             SecurityContextHolder.getContext().setAuthentication(
+  99 |                 new UsernamePasswordAuthenticationToken("operator", "password"));
+ 100 |             when(authorityService.loadActive("operator"))
+ 101 |                 .thenReturn(new AuthorityService.Snapshot(7L, "operator", "Operator", "encoded", null, java.util.Set.of(), java.util.Set.of()));
+ 102 |         }
+ 103 | 
+ 104 |         @AfterEach
+ 105 |         void clearSecurityContext() {
+ 106 |             SecurityContextHolder.clearContext();
+ 107 |         }
+ 108 | 
+ 109 |         private Product product(long id, ProductStatusEnum status, int threshold) {
+ 110 |             Product product = Product.builder().productCode("P-" + id).productName("Product " + id)
+ 111 |                 .unit("unit").status(status).minStockThreshold(threshold).build();
+ 112 |             product.setId(id);
+ 113 |             return product;
+ 114 |         }
+ 115 | 
+ 116 |         private Inventory inventory(Product product, int quantity) {
+ 117 |             return Inventory.builder().product(product).quantityOnHand(quantity).build();
+ 118 |         }
+ 119 | 
+ 120 |         private StockDocument pendingDocument(StockDocumentTypeEnum type, SupplierStatusEnum supplierStatus,
+ 121 |                 Product... products) {
+ 122 |             StockDocument document = new StockDocument();
+ 123 |             document.setId(1L);
+ 124 |             document.setDocumentCode("DOC-1");
+ 125 |             document.setDocumentType(type);
+ 126 |             document.setDocumentDate(LocalDate.of(2025, 1, 1));
+ 127 |             document.setCreatedBy(7L);
+ 128 |             document.setStatus(StockDocumentStatusEnum.PENDING_CHECK);
+ 129 |             if (supplierStatus != null) {
+ 130 |                 Supplier supplier = new Supplier();
+ 131 |                 supplier.setId(5L);
+ 132 |                 supplier.setSupplierCode("SUP-1");
+ 133 |                 supplier.setStatus(supplierStatus);
+ 134 |                 document.setSupplier(supplier);
+ 135 |             }
+ 136 |             for (Product item : products) {
+ 137 |                 StockDocumentDetail detail = new StockDocumentDetail();
+ 138 |                 detail.setDocument(document);
+ 139 |                 detail.setProduct(item);
+ 140 |                 detail.setQuantity(2);
+ 141 |                 document.getDetails().add(detail);
+ 142 |             }
+ 143 |             return document;
+ 144 |         }
+ 145 | 
+ 146 |         private void stubPendingDocument(StockDocument document) {
+ 147 |             when(documentRepository.findByIdForUpdate(document.getId())).thenReturn(Optional.of(document));
+ 148 |         }
+ 149 | 
+ 150 |         private StockDocument existingDraft() {
+ 151 |             StockDocument document = new StockDocument(); document.setId(10L); document.setDocumentCode("OLD");
+ 152 |             document.setDocumentType(StockDocumentTypeEnum.EXPORT); document.setDocumentDate(LocalDate.of(2025, 1, 1));
+ 153 |             document.setStatus(StockDocumentStatusEnum.DRAFT); document.setDetails(new java.util.ArrayList<>());
+ 154 |             return document;
+ 155 |         }
+ 156 | 
+ 157 |         private void stubExisting(StockDocument document) {
+ 158 |             when(documentRepository.findByIdForUpdate(document.getId())).thenReturn(Optional.of(document));
+ 159 |         }
+ 160 | 
+ 161 |         private StockDocumentDTO.UpdateRequest updateRequest(Long id, String code, List<StockDocumentDTO.DetailRequest> details) {
+ 162 |             return new StockDocumentDTO.UpdateRequest(id, code, StockDocumentTypeEnum.EXPORT, null, LocalDate.of(2025, 2, 1), "updated", details);
+ 163 |         }
+     | ... (other test methods of this class omitted) ...
+ 322 |         @Test
+ 323 |         @DisplayName("Function01 · UTCID14 – Số lượng chi tiết bằng 0")
+ 324 |         void function01_utcid14_zeroQuantityIsRejected() {
+ 325 |             Product p = product(1, ProductStatusEnum.ACTIVE, 1);
+ 326 |             StockDocument document = pendingDocument(StockDocumentTypeEnum.EXPORT, null, p);
+ 327 |             document.getDetails().get(0).setQuantity(0);
+ 328 |             stubPendingDocument(document);
+ 329 |             assertThrows(Exception.class, () -> stockDocumentService.handleConfirmDocument(1L));
+ 330 |             verifyNoInteractions(inventoryRepository, transactionRepository);
+ 331 |         }
+     | ... (other test methods of this class omitted) ...
+ 548 |     }
+     | }  // end of outer test class
+```
+
+[4. PRODUCTION CODE]
+- Full production class (src/main/java/com/lekhoi/smart_warehouse/service/StockDocumentService.java); the method under test is handleConfirmDocument:
+```java
+   1 | package com.lekhoi.smart_warehouse.service;
+   2 | 
+   3 | import java.util.ArrayList;
+   4 | import java.util.Comparator;
+   5 | import java.util.HashMap;
+   6 | import java.util.HashSet;
+   7 | import java.util.List;
+   8 | import java.util.Map;
+   9 | import java.util.Set;
+  10 | 
+  11 | import com.lekhoi.smart_warehouse.domain.dto.InventoryTransactionDTO;
+  12 | import com.lekhoi.smart_warehouse.domain.dto.StockDocumentDTO;
+  13 | import com.lekhoi.smart_warehouse.domain.dto.response.ResultPagination;
+  14 | import com.lekhoi.smart_warehouse.domain.dto.response.ResultPagination.Meta;
+  15 | import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+  16 | import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+  17 | import com.lekhoi.smart_warehouse.domain.entity.Product;
+  18 | import com.lekhoi.smart_warehouse.domain.entity.StockDocument;
+  19 | import com.lekhoi.smart_warehouse.domain.entity.StockDocumentDetail;
+  20 | import com.lekhoi.smart_warehouse.domain.entity.Supplier;
+  21 | import com.lekhoi.smart_warehouse.repository.InventoryRepository;
+  22 | import com.lekhoi.smart_warehouse.repository.InventoryTransactionRepository;
+  23 | import com.lekhoi.smart_warehouse.repository.ProductRepository;
+  24 | import com.lekhoi.smart_warehouse.repository.StockDocumentRepository;
+  25 | import com.lekhoi.smart_warehouse.repository.SupplierRepository;
+  26 | import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+  27 | import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+  28 | import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+  29 | import com.lekhoi.smart_warehouse.util.constant.StockDocumentTypeEnum;
+  30 | import com.lekhoi.smart_warehouse.util.constant.SupplierStatusEnum;
+  31 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.AlreadyExistsException;
+  32 | import com.lekhoi.smart_warehouse.util.error.ExceptionCustom.IdInvalidException;
+  33 | 
+  34 | import lombok.RequiredArgsConstructor;
+  35 | 
+  36 | import org.springframework.data.domain.Page;
+  37 | import org.springframework.data.domain.PageRequest;
+  38 | import org.springframework.data.domain.Pageable;
+  39 | import org.springframework.data.domain.Sort;
+  40 | import org.springframework.security.core.context.SecurityContextHolder;
+  41 | import org.springframework.stereotype.Service;
+  42 | import org.springframework.transaction.annotation.Transactional;
+  43 | 
+  44 | @Service
+  45 | @RequiredArgsConstructor
+  46 | public class StockDocumentService {
+  47 | 
+  48 |     private final StockDocumentRepository documentRepository;
+  49 |     private final InventoryTransactionRepository transactionRepository;
+  50 |     private final InventoryRepository inventoryRepository;
+  51 |     private final ProductRepository productRepository;
+  52 |     private final SupplierRepository supplierRepository;
+  53 |     private final LowStockAlertService lowStockAlertService;
+  54 |     private final AuthorityService authorityService;
+  55 |     @Transactional
+  56 |     public StockDocumentDTO.Response handleCreateDocument(StockDocumentDTO.CreateRequest request) {
+  57 |         String code = request.documentCode().trim();
+  58 | 
+  59 |         if (documentRepository.existsByDocumentCode(code)) {
+  60 |             throw new AlreadyExistsException("Document code already exists");
+  61 |         }
+  62 | 
+  63 |         StockDocument document = new StockDocument();
+  64 |         document.setStatus(StockDocumentStatusEnum.DRAFT);
+  65 |         String username = SecurityContextHolder.getContext().getAuthentication().getName();
+  66 |         document.setCreatedBy(authorityService.loadActive(username).id());
+  67 | 
+  68 |         applyDraftData(document, code, request.documentType(), request.supplierId(), request.documentDate(), request.note(), request.details());
+  69 | 
+  70 |         StockDocument saved = documentRepository.saveAndFlush(document);
+  71 |         return toResponse(saved);
+  72 |     }
+  73 | 
+  74 |     @Transactional
+  75 |     public StockDocumentDTO.Response handleUpdateDraft(StockDocumentDTO.UpdateRequest request) {
+  76 |         StockDocument document = getLockedDocument(request.id());
+  77 |         requireStatus(document, StockDocumentStatusEnum.DRAFT);
+  78 | 
+  79 |         String code = request.documentCode().trim();
+  80 | 
+  81 |         if (documentRepository.existsByDocumentCodeAndIdNot(code, document.getId())) {
+  82 |             throw new AlreadyExistsException("Document code already exists");
+  83 |         }
+  84 | 
+  85 |         applyDraftData(document, code, request.documentType(), request.supplierId(), request.documentDate(), request.note(), request.details());
+  86 | 
+  87 |         documentRepository.flush();
+  88 |         return toResponse(document);
+  89 |     }
+  90 | 
+  91 |     @Transactional
+  92 |     public StockDocumentDTO.Response handleSubmitDocument(Long id) {
+  93 |         StockDocument document = getLockedDocument(id);
+  94 |         requireStatus(document, StockDocumentStatusEnum.DRAFT);
+  95 |         validateDocument(document);
+  96 | 
+  97 |         document.setStatus(StockDocumentStatusEnum.PENDING_CHECK);
+  98 |         return toResponse(document);
+  99 |     }
+ 100 | 
+ 101 |     @Transactional
+ 102 |     public StockDocumentDTO.Response handleReturnToDraft(Long id) {
+ 103 |         StockDocument document = getLockedDocument(id);
+ 104 |         requireStatus(document, StockDocumentStatusEnum.PENDING_CHECK);
+ 105 | 
+ 106 |         document.setStatus(StockDocumentStatusEnum.DRAFT);
+ 107 |         return toResponse(document);
+ 108 |     }
+ 109 | 
+ 110 |     @Transactional
+ 111 |     public StockDocumentDTO.Response handleConfirmDocument(Long id) {
+ 112 |         StockDocument document = getLockedDocument(id);
+ 113 |         requireStatus(document, StockDocumentStatusEnum.PENDING_CHECK);
+ 114 |         validateDocument(document);
+ 115 | 
+ 116 |         List<StockDocumentDetail> details = new ArrayList<>(document.getDetails());
+ 117 |         details.sort(Comparator.comparing(detail -> detail.getProduct().getId()));
+ 118 | 
+ 119 |         Map<Long, Inventory> lockedInventories = new HashMap<>();
+ 120 | 
+ 121 |         for (StockDocumentDetail detail : details) {
+ 122 |             Long productId = detail.getProduct().getId();
+ 123 | 
+ 124 |             Inventory inventory = inventoryRepository.findByProductIdForUpdate(productId)
+ 125 |                 .orElseThrow(() -> new IdInvalidException("Inventory not found for product: " + productId));
+ 126 | 
+ 127 |             lockedInventories.put(productId, inventory);
+ 128 |         }
+ 129 | 
+ 130 |         document.setStatus(StockDocumentStatusEnum.RECORDED);
+ 131 | 
+ 132 |         for (StockDocumentDetail detail : details) {
+ 133 |             Long productId = detail.getProduct().getId();
+ 134 |             Inventory inventory = lockedInventories.get(productId);
+ 135 | 
+ 136 |             int before = inventory.getQuantityOnHand();
+ 137 |             int quantity = detail.getQuantity();
+ 138 | 
+ 139 |             if (before < 0) {
+ 140 |                 throw new IllegalStateException("Invalid inventory quantity for product: " + productId);
+ 141 |             }
+ 142 | 
+ 143 |             int change = document.getDocumentType() == StockDocumentTypeEnum.IMPORT ? quantity : -quantity;
+ 144 | 
+ 145 |             if (change < 0 && before < quantity) {
+ 146 |                 throw new IllegalStateException("Insufficient stock for product: " + productId);
+ 147 |             }
+ 148 | 
+ 149 |             int after;
+ 150 | 
+ 151 |             try {
+ 152 |                 after = Math.addExact(before, change);
+ 153 |             } catch (ArithmeticException ex) {
+ 154 |                 throw new IllegalStateException("Inventory quantity overflow for product: " + productId);
+ 155 |             }
+ 156 | 
+ 157 |             inventory.setQuantityOnHand(after);
+ 158 | 
+ 159 |             InventoryTransaction transaction = new InventoryTransaction();
+ 160 |             transaction.setProduct(detail.getProduct());
+ 161 |             transaction.setDocumentDetail(detail);
+ 162 |             transaction.setTransactionType(document.getDocumentType() == StockDocumentTypeEnum.IMPORT
+ 163 |                 ? InventoryTransactionTypeEnum.IMPORT : InventoryTransactionTypeEnum.EXPORT);
+ 164 |             transaction.setQuantityBefore(before);
+ 165 |             transaction.setQuantityAfter(after);
+ 166 |             transaction.setQuantityChange(change);
+ 167 |             transaction.setCreatedBy(document.getCreatedBy());
+ 168 | 
+ 169 |             transactionRepository.save(transaction);
+ 170 |         }
+ 171 | 
+ 172 |         for (StockDocumentDetail detail : details) {
+ 173 |             lowStockAlertService.synchronizeForProduct(detail.getProduct().getId());
+ 174 |         }
+ 175 | 
+ 176 |         document.setStatus(StockDocumentStatusEnum.COMPLETED);
+ 177 |         documentRepository.flush();
+ 178 | 
+ 179 |         return toResponse(document);
+ 180 |     }
+ 181 | 
+ 182 |     @Transactional
+ 183 |     public StockDocumentDTO.Response handleCancelDocument(Long id) {
+ 184 |         StockDocument document = getLockedDocument(id);
+ 185 | 
+ 186 |         if (document.getStatus() != StockDocumentStatusEnum.DRAFT
+ 187 |                 && document.getStatus() != StockDocumentStatusEnum.PENDING_CHECK) {
+ 188 |             throw new IllegalStateException("This document cannot be cancelled");
+ 189 |         }
+ 190 | 
+ 191 |         document.setStatus(StockDocumentStatusEnum.CANCELLED);
+ 192 |         return toResponse(document);
+ 193 |     }
+ 194 | 
+ 195 |     @Transactional(readOnly = true)
+ 196 |     public StockDocumentDTO.Response handleGetDocumentById(Long id) {
+ 197 |         StockDocument document = documentRepository.findWithDetailsById(id)
+ 198 |             .orElseThrow(() -> new IdInvalidException("Document not found: " + id));
+ 199 | 
+ 200 |         return toResponse(document);
+ 201 |     }
+ 202 | 
+ 203 |     @Transactional(readOnly = true)
+ 204 |     public ResultPagination<List<StockDocumentDTO.SummaryResponse>> handleGetAllDocuments(
+ 205 |             int current, int pageSize, StockDocumentTypeEnum type, StockDocumentStatusEnum status) {
+ 206 | 
+ 207 |         if (current < 1 || pageSize < 1 || pageSize > 100) {
+ 208 |             throw new IllegalArgumentException("Invalid pagination parameters");
+ 209 |         }
+ 210 | 
+ 211 |         Pageable pageable = PageRequest.of(current - 1, pageSize, Sort.by("id").descending());
+ 212 |         Page<StockDocument> page = documentRepository.findFiltered(type, status, pageable);
+ 213 | 
+ 214 |         List<StockDocumentDTO.SummaryResponse> responses = page.getContent().stream().map(this::toSummary).toList();
+ 215 | 
+ 216 |         Meta meta = Meta.builder().current(page.getNumber() + 1).pageSize(page.getSize()).pages(page.getTotalPages()).total(page.getTotalElements()).build();
+ 217 | 
+ 218 |         return ResultPagination.<List<StockDocumentDTO.SummaryResponse>>builder().result(responses).meta(meta).build();
+ 219 |     }
+ 220 | 
+ 221 |     @Transactional(readOnly = true)
+ 222 |     public List<InventoryTransactionDTO.Response> handleGetTransactions(Long documentId) {
+ 223 |         if (!documentRepository.existsById(documentId)) {
+ 224 |             throw new IdInvalidException("Document not found: " + documentId);
+ 225 |         }
+ 226 | 
+ 227 |         return transactionRepository.findByDocumentId(documentId).stream()
+ 228 |             .map(t -> new InventoryTransactionDTO.Response(
+ 229 |                 t.getId(),
+ 230 |                 t.getProduct().getId(),
+ 231 |                 t.getProduct().getProductCode(),
+ 232 |                 t.getDocumentDetail().getId(),
+ 233 |                 t.getTransactionType(),
+ 234 |                 t.getQuantityBefore(),
+ 235 |                 t.getQuantityAfter(),
+ 236 |                 t.getQuantityChange(),
+ 237 |                 t.getCreatedAt()
+ 238 |             ))
+ 239 |             .toList();
+ 240 |     }
+ 241 | 
+ 242 |     private StockDocument getLockedDocument(Long id) {
+ 243 |         return documentRepository.findByIdForUpdate(id)
+ 244 |             .orElseThrow(() -> new IdInvalidException("Document not found: " + id));
+ 245 |     }
+ 246 | 
+ 247 |     private void requireStatus(StockDocument document, StockDocumentStatusEnum expected) {
+ 248 |         if (document.getStatus() != expected) {
+ 249 |             throw new IllegalStateException("Document must be in status: " + expected);
+ 250 |         }
+ 251 |     }
+ 252 | 
+ 253 |     private void applyDraftData(StockDocument document, String code, StockDocumentTypeEnum type,
+ 254 |             Long supplierId, java.time.LocalDate date, String note, List<StockDocumentDTO.DetailRequest> requests) {
+ 255 | 
+ 256 |         if (type == null || date == null || code.isBlank()) {
+ 257 |             throw new IllegalArgumentException("Invalid document information");
+ 258 |         }
+ 259 | 
+ 260 |         if (requests == null || requests.isEmpty()) {
+ 261 |             throw new IllegalArgumentException("Document must contain at least one detail");
+ 262 |         }
+ 263 | 
+ 264 |         Supplier supplier = null;
+ 265 | 
+ 266 |         if (type == StockDocumentTypeEnum.IMPORT) {
+ 267 |             if (supplierId == null) {
+ 268 |                 throw new IllegalArgumentException("Supplier is required for import");
+ 269 |             }
+ 270 | 
+ 271 |             supplier = supplierRepository.findById(supplierId)
+ 272 |                 .orElseThrow(() -> new IdInvalidException("Supplier not found: " + supplierId));
+ 273 | 
+ 274 |             if (supplier.getStatus() != SupplierStatusEnum.ACTIVE) {
+ 275 |                 throw new IllegalStateException("Supplier is not active");
+ 276 |             }
+ 277 |         } else if (supplierId != null) {
+ 278 |             throw new IllegalArgumentException("Export document must not have a supplier");
+ 279 |         }
+ 280 | 
+ 281 |         Set<Long> productIds = new HashSet<>();
+ 282 |         List<StockDocumentDetail> newDetails = new ArrayList<>();
+ 283 | 
+ 284 |         for (StockDocumentDTO.DetailRequest request : requests) {
+ 285 |             if (request.productId() == null || request.quantity() == null || request.quantity() <= 0) {
+ 286 |                 throw new IllegalArgumentException("Invalid product or quantity");
+ 287 |             }
+ 288 | 
+ 289 |             if (!productIds.add(request.productId())) {
+ 290 |                 throw new IllegalArgumentException("Duplicate product in document: " + request.productId());
+ 291 |             }
+ 292 | 
+ 293 |             Product product = productRepository.findById(request.productId())
+ 294 |                 .orElseThrow(() -> new IdInvalidException("Product not found: " + request.productId()));
+ 295 | 
+ 296 |             if (product.getStatus() != ProductStatusEnum.ACTIVE) {
+ 297 |                 throw new IllegalStateException("Product is not active: " + product.getId());
+ 298 |             }
+ 299 | 
+ 300 |             StockDocumentDetail detail = new StockDocumentDetail();
+ 301 |             detail.setDocument(document);
+ 302 |             detail.setProduct(product);
+ 303 |             detail.setQuantity(request.quantity());
+ 304 |             newDetails.add(detail);
+ 305 |         }
+ 306 | 
+ 307 |         document.setDocumentCode(code);
+ 308 |         document.setDocumentType(type);
+ 309 |         document.setSupplier(supplier);
+ 310 |         document.setDocumentDate(date);
+ 311 |         document.setNote(note);
+ 312 |         document.getDetails().clear();
+ 313 |         document.getDetails().addAll(newDetails);
+ 314 |     }
+ 315 | 
+ 316 |     private void validateDocument(StockDocument document) {
+ 317 |         if (document.getDetails().isEmpty()) {
+ 318 |             throw new IllegalStateException("Document has no details");
+ 319 |         }
+ 320 | 
+ 321 |         if (document.getDocumentType() == StockDocumentTypeEnum.IMPORT) {
+ 322 |             if (document.getSupplier() == null || document.getSupplier().getStatus() != SupplierStatusEnum.ACTIVE) {
+ 323 |                 throw new IllegalStateException("Supplier is not active or missing");
+ 324 |             }
+ 325 |         } else if (document.getSupplier() != null) {
+ 326 |             throw new IllegalStateException("Export document must not have a supplier");
+ 327 |         }
+ 328 | 
+ 329 |         Set<Long> productIds = new HashSet<>();
+ 330 | 
+ 331 |         for (StockDocumentDetail detail : document.getDetails()) {
+ 332 |             Product product = detail.getProduct();
+ 333 | 
+ 334 |             if (!productIds.add(product.getId())) {
+ 335 |                 throw new IllegalStateException("Duplicate product in document: " + product.getId());
+ 336 |             }
+ 337 | 
+ 338 |             if (product.getStatus() != ProductStatusEnum.ACTIVE) {
+ 339 |                 throw new IllegalStateException("Product is not active: " + product.getId());
+ 340 |             }
+ 341 | 
+ 342 |             if (detail.getQuantity() == null || detail.getQuantity() <= 0) {
+ 343 |                 throw new IllegalStateException("Invalid document quantity");
+ 344 |             }
+ 345 |         }
+ 346 |     }
+ 347 | 
+ 348 |     private StockDocumentDTO.Response toResponse(StockDocument document) {
+ 349 |         List<StockDocumentDTO.DetailResponse> details = document.getDetails().stream()
+ 350 |             .map(detail -> new StockDocumentDTO.DetailResponse(
+ 351 |                 detail.getId(),
+ 352 |                 detail.getProduct().getId(),
+ 353 |                 detail.getProduct().getProductCode(),
+ 354 |                 detail.getQuantity()
+ 355 |             ))
+ 356 |             .toList();
+ 357 | 
+ 358 |         return new StockDocumentDTO.Response(
+ 359 |             document.getId(),
+ 360 |             document.getDocumentCode(),
+ 361 |             document.getDocumentType(),
+ 362 |             document.getSupplier() == null ? null : document.getSupplier().getId(),
+ 363 |             document.getCreatedBy(),
+ 364 |             document.getDocumentDate(),
+ 365 |             document.getStatus(),
+ 366 |             document.getNote(),
+ 367 |             details
+ 368 |         );
+ 369 |     }
+ 370 | 
+ 371 |     private StockDocumentDTO.SummaryResponse toSummary(StockDocument document) {
+ 372 |         return new StockDocumentDTO.SummaryResponse(
+ 373 |             document.getId(),
+ 374 |             document.getDocumentCode(),
+ 375 |             document.getDocumentType(),
+ 376 |             document.getSupplier() == null ? null : document.getSupplier().getId(),
+ 377 |             document.getDocumentDate(),
+ 378 |             document.getStatus()
+ 379 |         );
+ 380 |     }
+ 381 | }
+ 382 | 
+```
+
+[5. RELATED TYPES AND DEPENDENCIES]
+- Mocked in the test: all repositories, LowStockAlertService and AuthorityService (Mockito @Mock); the service under test is real (@InjectMocks). Entities/DTOs are real objects.
+- LowStockAlertService (mocked) relevant public method: public void synchronizeForProduct(Long productId)
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Inventory.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "inventory")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Inventory extends BaseEntity {
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false, unique = true)
+    private Product product;
+
+    @Column(nullable = false)
+    private Integer quantityOnHand;
+
+    @Column(nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    @PreUpdate
+    public void updateTimestamp() {
+        this.updatedAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/InventoryTransaction.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "inventory_transaction")
+@Getter
+@Setter
+@NoArgsConstructor
+public class InventoryTransaction extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "detail_id")
+    private StockDocumentDetail documentDetail;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stocktake_detail_id")
+    private StocktakeDetail stocktakeDetail;
+
+    private Long createdBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private InventoryTransactionTypeEnum transactionType;
+
+    @Column(nullable = false)
+    private Integer quantityBefore;
+
+    @Column(nullable = false)
+    private Integer quantityAfter;
+
+    @Column( nullable = false)
+    private Integer quantityChange;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    public void onCreate() {
+        this.createdAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocument.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentTypeEnum;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "stock_document")
+@Getter
+@Setter
+@NoArgsConstructor
+public class StockDocument extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String documentCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StockDocumentTypeEnum documentType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id")
+    private Supplier supplier;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
+    @Column(name = "document_date", nullable = false)
+    private LocalDate documentDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StockDocumentStatusEnum status;
+
+    @Column(columnDefinition = "TEXT")
+    private String note;
+
+    @OneToMany(mappedBy = "document", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<StockDocumentDetail> details = new ArrayList<>();
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/StockDocumentDetail.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "stock_document_detail")
+@Getter
+@Setter
+@NoArgsConstructor
+public class StockDocumentDetail extends BaseEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "document_id", nullable = false)
+    private StockDocument document;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
+    private Product product;
+
+    @Column(nullable = false)
+    private Integer quantity;
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Product.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import java.time.Instant;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "products")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Product extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String productCode;
+
+    @Column(nullable = false)
+    private String productName;
+
+    private String category;
+
+    @Column(nullable = false)
+    private String unit;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ProductStatusEnum status;
+
+    @Column(nullable = false)
+    private Integer minStockThreshold;
+
+    @Column(updatable = false)
+    private Instant createdAt;
+
+    @PrePersist
+    public void onCreate() {
+        if (createdAt == null) createdAt = Instant.now();
+    }
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/entity/Supplier.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.entity;
+
+import com.lekhoi.smart_warehouse.domain.base.BaseEntity;
+import com.lekhoi.smart_warehouse.util.constant.SupplierStatusEnum;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "suppliers")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class Supplier extends BaseEntity {
+
+    @Column(nullable = false, unique = true)
+    private String supplierCode;
+
+    @Column(nullable = false)
+    private String supplierName;
+
+    private String contactName;
+    private String phone;
+    private String email;
+    private String address;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private SupplierStatusEnum status;
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/domain/dto/StockDocumentDTO.java =====
+```java
+package com.lekhoi.smart_warehouse.domain.dto;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentTypeEnum;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+public interface StockDocumentDTO {
+
+    record DetailRequest(
+        @NotNull Long productId,
+        @NotNull @Positive Integer quantity
+    ) {}
+
+    record CreateRequest(
+        @NotBlank String documentCode,
+        @NotNull StockDocumentTypeEnum documentType,
+        Long supplierId,
+        @NotNull LocalDate documentDate,
+        String note,
+        @NotEmpty List<@Valid DetailRequest> details
+    ) {}
+
+    record UpdateRequest(
+        @NotNull Long id,
+        @NotBlank String documentCode,
+        @NotNull StockDocumentTypeEnum documentType,
+        Long supplierId,
+        @NotNull LocalDate documentDate,
+        String note,
+        @NotEmpty List<@Valid DetailRequest> details
+    ) {}
+
+    record DetailResponse(
+        Long id,
+        Long productId,
+        String productCode,
+        Integer quantity
+    ) {}
+
+    record Response(
+        Long id,
+        String documentCode,
+        StockDocumentTypeEnum documentType,
+        Long supplierId,
+        Long createdBy,
+        LocalDate documentDate,
+        StockDocumentStatusEnum status,
+        String note,
+        List<DetailResponse> details
+    ) {}
+
+    record SummaryResponse(
+        Long id,
+        String documentCode,
+        StockDocumentTypeEnum documentType,
+        Long supplierId,
+        LocalDate documentDate,
+        StockDocumentStatusEnum status
+    ) {}
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/InventoryRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.util.List;
+import java.util.Optional;
+
+import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface InventoryRepository extends JpaRepository<Inventory, Long> {
+
+    @Query(value = "SELECT i FROM Inventory i JOIN FETCH i.product p "
+            + "WHERE (:productCode IS NULL OR LOWER(p.productCode) = LOWER(:productCode)) "
+            + "AND (:category IS NULL OR LOWER(p.category) = LOWER(:category)) "
+            + "AND (:status IS NULL OR p.status = :status) "
+            + "AND (LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+            + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))) ",
+        countQuery = "SELECT COUNT(i) FROM Inventory i JOIN i.product p "
+            + "WHERE (:productCode IS NULL OR LOWER(p.productCode) = LOWER(:productCode)) "
+            + "AND (:category IS NULL OR LOWER(p.category) = LOWER(:category)) "
+            + "AND (:status IS NULL OR p.status = :status) "
+            + "AND (LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+            + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))) ")
+    Page<Inventory> searchInventories(@Param("keyword") String keyword, @Param("productCode") String productCode, @Param("category") String category, @Param("status") ProductStatusEnum status, Pageable pageable);
+
+    @Query("SELECT i FROM Inventory i JOIN FETCH i.product WHERE i.product.id = :productId")
+    Optional<Inventory> findWithProductByProductId(@Param("productId") Long productId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(value = "SELECT i FROM Inventory i WHERE i.product.id = :productId")
+    Optional<Inventory> findByProductIdForUpdate(@Param("productId") Long productId);
+    @Query(value = "SELECT i FROM Inventory i JOIN FETCH i.product")
+    List<Inventory> findAllWithProductForReport();
+
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/InventoryTransactionRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.time.Instant;
+import java.util.List;
+
+import com.lekhoi.smart_warehouse.domain.entity.Inventory;
+import com.lekhoi.smart_warehouse.domain.entity.InventoryTransaction;
+import com.lekhoi.smart_warehouse.util.constant.InventoryTransactionTypeEnum;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface InventoryTransactionRepository extends JpaRepository<InventoryTransaction, Long> {
+
+    @Query(value = "SELECT t FROM InventoryTransaction t "
+            + "JOIN FETCH t.product "
+            + "JOIN FETCH t.documentDetail dt "
+            + "WHERE dt.document.id = :documentId "
+            + "ORDER BY t.id")
+    List<InventoryTransaction> findByDocumentId(@Param("documentId") Long documentId);
+
+    
+    @Query(value = "SELECT t FROM InventoryTransaction t "
+            + "JOIN FETCH t.product "
+            + "JOIN FETCH t.stocktakeDetail sd "
+            + "WHERE sd.stocktake.id = :stocktakeId "
+            + "ORDER BY t.id")
+    List<InventoryTransaction> findByStocktakeId(@Param("stocktakeId") Long stocktakeId);
+                        
+
+        @Query(value = "SELECT t FROM InventoryTransaction t JOIN t.documentDetail dt JOIN dt.document d "
+                + "WHERE t.createdAt >= :from AND t.createdAt < :to "
+                + "AND d.status = :completed "
+                + "AND (t.transactionType = :importType OR t.transactionType = :exportType) "
+                + "ORDER BY t.createdAt ASC, t.id ASC")
+        List<InventoryTransaction> findConfirmedMovementsForReport(
+        @Param("from") Instant from,
+        @Param("to") Instant to,
+        @Param("completed") StockDocumentStatusEnum completed,
+        @Param("importType") InventoryTransactionTypeEnum importType,
+        @Param("exportType") InventoryTransactionTypeEnum exportType
+        );
+
+        @Query(value = "SELECT t FROM InventoryTransaction t JOIN FETCH t.product p "
+                + "ORDER BY p.id ASC, t.createdAt ASC, t.id ASC")
+        List<InventoryTransaction> findAllOrderedForReport();
+
+
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/StockDocumentRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import java.util.Optional;
+
+import com.lekhoi.smart_warehouse.domain.entity.StockDocument;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentStatusEnum;
+import com.lekhoi.smart_warehouse.util.constant.StockDocumentTypeEnum;
+
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface StockDocumentRepository extends JpaRepository<StockDocument, Long> {
+
+    boolean existsByDocumentCode(String documentCode);
+
+    boolean existsByDocumentCodeAndIdNot(String documentCode, Long id);
+
+    @Query(value = "SELECT DISTINCT d FROM StockDocument d "
+            + "LEFT JOIN FETCH d.details dt "
+            + "LEFT JOIN FETCH dt.product "
+            + "WHERE d.id = :id")
+    Optional<StockDocument> findWithDetailsById(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(value = "SELECT d FROM StockDocument d WHERE d.id = :id")
+    Optional<StockDocument> findByIdForUpdate(@Param("id") Long id);
+
+    @Query(value = "SELECT d FROM StockDocument d "
+            + "WHERE (:type IS NULL OR d.documentType = :type) "
+            + "AND (:status IS NULL OR d.status = :status)",
+            countQuery = "SELECT COUNT(d) FROM StockDocument d "
+                    + "WHERE (:type IS NULL OR d.documentType = :type) "
+                    + "AND (:status IS NULL OR d.status = :status)")
+    Page<StockDocument> findFiltered(@Param("type") StockDocumentTypeEnum type, @Param("status") StockDocumentStatusEnum status, Pageable pageable);
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/ProductRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import com.lekhoi.smart_warehouse.domain.entity.Product;
+import com.lekhoi.smart_warehouse.util.constant.ProductStatusEnum;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    boolean existsByProductCode(String productCode);
+
+    boolean existsByProductCodeAndIdNot(
+        String productCode,
+        Long id
+    );
+
+    @Query("SELECT p FROM Product p "
+                + "WHERE (:status IS NULL OR p.status = :status) "
+                + "AND ("
+                + ":category IS NULL "
+                + "OR LOWER(p.category) = LOWER(:category)"
+                + ") "
+                + "AND ("
+                + "LOWER(p.productCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+                + "OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%'))"
+                + ")")
+    Page<Product> searchProducts(
+        @Param("keyword") String keyword,
+        @Param("category") String category,
+        @Param("status") ProductStatusEnum status,
+        Pageable pageable
+    );
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/repository/SupplierRepository.java =====
+```java
+package com.lekhoi.smart_warehouse.repository;
+
+import com.lekhoi.smart_warehouse.domain.entity.Supplier;
+import com.lekhoi.smart_warehouse.util.constant.SupplierStatusEnum;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface SupplierRepository extends JpaRepository<Supplier, Long> {
+
+    boolean existsBySupplierCode(String supplierCode);
+
+    boolean existsBySupplierCodeAndIdNot(String supplierCode, Long id);
+
+    @Query(value = "SELECT s FROM Supplier s "
+                + "WHERE (:status IS NULL OR s.status = :status) "
+                + "AND ("
+                + "LOWER(s.supplierCode) LIKE LOWER(CONCAT('%', :keyword, '%')) "
+                + "OR LOWER(s.supplierName) LIKE LOWER(CONCAT('%', :keyword, '%'))"
+                + ")")
+    Page<Supplier> searchSuppliers(@Param("keyword") String keyword, @Param("status") SupplierStatusEnum status, Pageable pageable);
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentStatusEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum StockDocumentStatusEnum {
+    DRAFT,
+    PENDING_CHECK,
+    RECORDED,
+    COMPLETED,
+    CANCELLED
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/StockDocumentTypeEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum StockDocumentTypeEnum {
+    IMPORT,
+    EXPORT
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/InventoryTransactionTypeEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum InventoryTransactionTypeEnum {
+    IMPORT,
+    EXPORT,
+    ADJUSTMENT
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/ProductStatusEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum ProductStatusEnum {
+    ACTIVE, INACTIVE
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/constant/SupplierStatusEnum.java =====
+```java
+package com.lekhoi.smart_warehouse.util.constant;
+
+public enum SupplierStatusEnum {
+    ACTIVE,
+    INACTIVE,
+    TERMINATED
+}
+```
+// ===== src/main/java/com/lekhoi/smart_warehouse/util/error/ExceptionCustom/IdInvalidException.java =====
+```java
+package com.lekhoi.smart_warehouse.util.error.ExceptionCustom;
+
+public class IdInvalidException extends RuntimeException {
+
+    public IdInvalidException(String message) {
+        super(message);
+    }
+}
+```
+
+[6. FRAMEWORK AND PROJECT CONTEXT]
+- Java version: Java 23
+- Spring Boot version: 3.5.10
+- JUnit version/configuration: JUnit Jupiter (JUnit 5), nested test classes with MockitoExtension
+- Mockito version: as managed by spring-boot-starter-test (Spring Boot 3.5.10)
+- Build/test platform: Gradle 8.14.4 / JUnit Platform
+- Other relevant project conventions: service-level unit tests with mocked repositories; no database is used in these tests.
+
+[7. ADDITIONAL NOTES]
+- Any source-version differences: None.
+- Any related behavior intentionally outside this target method's responsibility: None supplied.
+- Other material context: None.

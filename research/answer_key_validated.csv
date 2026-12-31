@@ -1,0 +1,51 @@
+﻿Variant,Base,Test class,Original method,Category,Line,Original statement,New statement,Killed (orig),Killed (variant),Mutants now surviving,Valid (keep)
+T01_S,T01,StockDocumentServiceTest,function01_utcid01_import_updatesInventoryTransactionAndAlert,Specificity,184,"assertEquals(5, transaction.getQuantityChange());",assertTrue(transaction.getQuantityChange() > 0);,90,90,0,no
+T01_C,T01,StockDocumentServiceTest,function01_utcid01_import_updatesInventoryTransactionAndAlert,Completeness,180,"assertEquals(15, stock.getQuantityOnHand());",(deleted),90,88,2,YES
+T02_S,T02,StockDocumentServiceTest,function01_utcid02_export_updatesInventoryAndRecordsNegativeChange,Specificity,204,"assertEquals(6, stock.getQuantityOnHand());",assertTrue(stock.getQuantityOnHand() < 10);,74,72,2,YES
+T02_C,T02,StockDocumentServiceTest,function01_utcid02_export_updatesInventoryAndRecordsNegativeChange,Completeness,206,"assertEquals(-4, captor.getValue().getQuantityChange());",(deleted),74,72,2,YES
+T03_S,T03,StockDocumentServiceTest,function01_utcid03_exportExactlyAllStockLeavesZero,Specificity,219,"assertEquals(0, stock.getQuantityOnHand());",assertTrue(stock.getQuantityOnHand() >= 0);,67,62,5,YES
+T03_C,T03,StockDocumentServiceTest,function01_utcid03_exportExactlyAllStockLeavesZero,Completeness,219,"assertEquals(0, stock.getQuantityOnHand());",(deleted),67,60,7,YES
+T04_S,T04,StockDocumentServiceTest,function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction,Specificity,255,IdInvalidException.class,Exception.class,38,34,4,YES
+T04_C,T04,StockDocumentServiceTest,function01_utcid07_missingInventoryIsRejectedBeforeSavingTransaction,Completeness,256,"verify(transactionRepository, never()).save(any());",(deleted),38,38,0,no
+T05_S,T05,StockDocumentServiceTest,function01_utcid08_negativeCurrentInventoryIsRejected,Specificity,266,IllegalStateException.class,Exception.class,55,43,12,YES
+T05_C,T05,StockDocumentServiceTest,function01_utcid08_negativeCurrentInventoryIsRejected,Completeness,267,"verify(transactionRepository, never()).save(any());",(deleted),55,55,0,no
+T06_S,T06,StockDocumentServiceTest,function01_utcid09_exportGreaterThanStockIsRejected,Specificity,278,IllegalStateException.class,Exception.class,54,42,12,YES
+T06_C,T06,StockDocumentServiceTest,function01_utcid09_exportGreaterThanStockIsRejected,Completeness,279,"verify(transactionRepository, never()).save(any());",(deleted),54,54,0,no
+T07_S,T07,StockDocumentServiceTest,function01_utcid10_importOverflowIsRejected,Specificity,290,IllegalStateException.class,Exception.class,59,47,12,YES
+T07_C,T07,StockDocumentServiceTest,function01_utcid10_importOverflowIsRejected,Completeness,291,"verify(transactionRepository, never()).save(any());",(deleted),59,59,0,no
+T08_S,T08,StockDocumentServiceTest,function01_utcid14_zeroQuantityIsRejected,Specificity,331,IllegalStateException.class,Exception.class,14,6,8,YES
+T08_C,T08,StockDocumentServiceTest,function01_utcid14_zeroQuantityIsRejected,Completeness,332,"verifyNoInteractions(inventoryRepository, transactionRepository);",(deleted),14,14,0,no
+T09_S,T09,StockDocumentServiceTest,function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts,Specificity,349,"assertEquals(5, stock1.getQuantityOnHand());",assertTrue(stock1.getQuantityOnHand() > 0);,78,78,0,no
+T09_C,T09,StockDocumentServiceTest,function01_utcid15_multipleValidProductsUpdatesBothAndSynchronizesAlerts,Completeness,351,"verify(transactionRepository, times(2)).save(any(InventoryTransaction.class));",(deleted),78,76,2,YES
+T10_S,T10,StockDocumentServiceTest,function18_utcid01_importCreatesDraftWithSupplierAndDetails,Specificity,369,"assertEquals(5, response.details().get(0).quantity());",assertTrue(response.details().get(0).quantity() > 0);,93,93,0,no
+T10_C,T10,StockDocumentServiceTest,function18_utcid01_importCreatesDraftWithSupplierAndDetails,Completeness,368,"assertEquals(2L, response.supplierId());",(deleted),93,88,5,YES
+T11_S,T11,StockDocumentServiceTest,function18_utcid02_exportWithoutSupplierIsAllowed,Specificity,380,"assertEquals(StockDocumentTypeEnum.EXPORT, response.documentType());",assertNotNull(response.documentType());,71,71,0,no
+T11_C,T11,StockDocumentServiceTest,function18_utcid02_exportWithoutSupplierIsAllowed,Completeness,380,assertNull(response.supplierId());,(deleted),71,71,0,no
+T12_S,T12,StockDocumentServiceTest,function18_utcid05_missingOrInactiveSupplierRejected,Specificity,407,IllegalStateException.class,Exception.class,37,34,3,YES
+T12_C,T12,StockDocumentServiceTest,function18_utcid05_missingOrInactiveSupplierRejected,Completeness,408,"verify(documentRepository, never()).saveAndFlush(any());",(deleted),37,37,0,no
+T13_S,T13,StockDocumentServiceTest,function18_utcid08_rejectsMissingOrInactiveProduct,Specificity,436,IllegalStateException.class,Exception.class,51,50,1,YES
+T13_C,T13,StockDocumentServiceTest,function18_utcid08_rejectsMissingOrInactiveProduct,Completeness,437,"verify(documentRepository, never()).saveAndFlush(any());",(deleted),51,51,0,no
+T14_S,T14,StockDocumentServiceTest,function18_utcid09_duplicateProductRejected,Specificity,445,IllegalArgumentException.class,Exception.class,53,42,11,YES
+T14_C,T14,StockDocumentServiceTest,function18_utcid09_duplicateProductRejected,Completeness,446,"verify(documentRepository, never()).saveAndFlush(any());",(deleted),53,53,0,no
+T15_S,T15,StockDocumentServiceTest,function19_utcid01_updatesDraftAndReplacesDetails,Specificity,457,"assertEquals(4, document.getDetails().get(0).getQuantity());",assertTrue(document.getDetails().get(0).getQuantity() > 0);,76,76,0,no
+T15_C,T15,StockDocumentServiceTest,function19_utcid01_updatesDraftAndReplacesDetails,Completeness,456,"assertEquals(""NEW"", document.getDocumentCode());",(deleted),76,75,1,YES
+T16_S,T16,StockDocumentServiceTest,function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation,Specificity,780,IllegalStateException.class,Exception.class,38,33,5,YES
+T16_C,T16,StockDocumentServiceTest,function19_utcid07_importWithInactiveSupplierIsRejectedWithoutMutation,Completeness,781,"assertEquals(""OLD"", draft.getDocumentCode());",(deleted),38,38,0,no
+T17_S,T17,StockDocumentServiceTest,function22_utcid03_invalidStatusThrowsException,Specificity,641,"assertEquals(""This document cannot be cancelled"", exception.getMessage());",assertNotNull(exception.getMessage());,9,9,0,no
+T17_C,T17,StockDocumentServiceTest,function22_utcid03_invalidStatusThrowsException,Completeness,642,"assertEquals(StockDocumentStatusEnum.COMPLETED, mockDocument.getStatus());",(deleted),9,9,0,no
+T18_S,T18,StocktakeServiceTest,function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment,Specificity,119,"assertEquals(2, captor.getValue().getQuantityChange());",assertTrue(captor.getValue().getQuantityChange() > 0);,67,67,0,no
+T18_C,T18,StocktakeServiceTest,function02_utcid01_actualGreaterThanSystemCreatesPositiveAdjustment,Completeness,118,"assertEquals(12, inventory.getQuantityOnHand());",(deleted),67,65,2,YES
+T19_S,T19,StocktakeServiceTest,function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment,Specificity,136,verify(transactionRepository).save(argThat(transaction -> transaction.getQuantityChange() == -2 && transaction.getQuantityAfter() == 8));,verify(transactionRepository).save(any());,65,61,4,YES
+T19_C,T19,StocktakeServiceTest,function02_utcid02_actualLessThanSystemCreatesNegativeAdjustment,Completeness,135,"assertEquals(8, inventory.getQuantityOnHand());",(deleted),65,63,2,YES
+T20_S,T20,StocktakeServiceTest,function02_utcid03_equalCountsCompletesWithoutAdjustment,Specificity,150,"assertEquals(10, inventory.getQuantityOnHand());",assertTrue(inventory.getQuantityOnHand() > 0);,57,57,0,no
+T20_C,T20,StocktakeServiceTest,function02_utcid03_equalCountsCompletesWithoutAdjustment,Completeness,149,"verify(transactionRepository, never()).save(any());",(deleted),57,55,2,YES
+T21_S,T21,StocktakeServiceTest,function02_utcid11_multipleLinesAdjustsEachProduct,Specificity,250,"assertEquals(6, secondInventory.getQuantityOnHand());",assertTrue(secondInventory.getQuantityOnHand() > 0);,68,68,0,no
+T21_C,T21,StocktakeServiceTest,function02_utcid11_multipleLinesAdjustsEachProduct,Completeness,251,"verify(transactionRepository, times(2)).save(any(InventoryTransaction.class));",(deleted),68,66,2,YES
+T22_S,T22,StocktakeServiceTest,function26_utcid01_createsDraftWithSnapshotAndPositiveDifference,Specificity,500,"assertEquals(2, response.details().get(0).quantityDifference());",assertTrue(response.details().get(0).quantityDifference() > 0);,82,81,1,YES
+T22_C,T22,StocktakeServiceTest,function26_utcid01_createsDraftWithSnapshotAndPositiveDifference,Completeness,498,"assertEquals(10, response.details().get(0).quantitySystem());",(deleted),82,79,3,YES
+T23_S,T23,StocktakeServiceTest,function26_utcid02_createsOneDetailPerProductWithOwnDifference,Specificity,521,"assertEquals(-4, response.details().get(1).quantityDifference());",assertTrue(response.details().get(1).quantityDifference() < 0);,73,73,0,no
+T23_C,T23,StocktakeServiceTest,function26_utcid02_createsOneDetailPerProductWithOwnDifference,Completeness,519,"assertEquals(2, response.details().get(0).quantityDifference());",(deleted),73,72,1,YES
+T24_S,T24,StocktakeServiceTest,function27_utcid01_updatesActualAndRecalculatesDifference,Specificity,588,"assertEquals(3, detail.getQuantityDifference());",assertTrue(detail.getQuantityDifference() > 0);,69,69,0,no
+T24_C,T24,StocktakeServiceTest,function27_utcid01_updatesActualAndRecalculatesDifference,Completeness,587,"assertEquals(13, detail.getQuantityActual());",(deleted),69,67,2,YES
+T25_S,T25,StocktakeServiceTest,function28_utcid01_success,Specificity,349,"assertEquals(StocktakeStatusEnum.CANCELLED, mockStocktake.getStatus());",assertNotNull(mockStocktake.getStatus());,17,16,1,YES
+T25_C,T25,StocktakeServiceTest,function28_utcid01_success,Completeness,350,assertNotNull(response);,(deleted),17,13,4,YES
